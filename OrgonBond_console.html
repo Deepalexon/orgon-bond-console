@@ -281,7 +281,7 @@ function formatUnits(v, dec, maxFrac) {
   let f = dec ? (v % base).toString().padStart(dec, '0') : '';
   if (maxFrac !== undefined) f = f.slice(0, maxFrac);
   f = f.replace(/0+$/, '');
-  const is = i.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const is = i.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return (neg ? '−' : '') + is + (f ? ',' + f : '');
 }
 
@@ -590,7 +590,7 @@ async function refresh() {
     $('#fundBar span').style.width = Math.min(100, pct) + '%';
     $('#fundFlag').innerHTML = gap === 0n ? '<span class="flag on">обеспечено полностью</span>' : `<span class="flag off">${pct.toLocaleString('ru-RU')}%</span>`;
     $('#fLiab').textContent = pay(i.redemptionLiability); $('#fRes').textContent = pay(i.redemptionReserve); $('#fGap').textContent = gap ? pay(gap) : '—';
-    const fund = document.querySelector('#f-fund [name]'); if (fund && gap && !fund.value) fund.value = formatUnits(gap, st.payDec).replace(/ /g, '');
+    const fund = document.querySelector('#f-fund [name]'); if (fund && gap && !fund.value) fund.value = formatUnits(gap, st.payDec).replace(/ /g, '');
     const P = [
       ['Номинал', pay(i.faceValue) + ' (' + i.FACE_CURRENCY + ')'], ['Доходность', (Number(i.rateBps) / 100).toLocaleString('ru-RU') + '% годовых'],
       ['Начало размещения', date(i.issueDate)], ['Конец размещения', date(i.placementEndDate)], ['Закрытие торгов', date(i.tradingCutoffDate)], ['Погашение', date(i.maturityDate)],
