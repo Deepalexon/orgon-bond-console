@@ -4,6 +4,8 @@
 
 **[Справка для пользователей →](docs/user-guide.md)** — роли, порядок работы по этапам выпуска, заполнение полей, разбор ошибок.
 
+**[Смарт-контракт облигации →](https://github.com/Deepalexon/orgon-discount-bond)** — исходный код `OrgonDiscountBond`, описание функций, ролей и параметров сборки.
+
 ## Что умеет
 
 | Вкладка | Для кого | Что внутри |
@@ -33,6 +35,7 @@
 | Контракт облигации | [`oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc`](https://quasar.orgonscan.org/contract/oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc) |
 | Стейблкоин для расчётов | `oGzWavE88hA7jJYPhp6c4Ws6m9P6dZNGih` |
 | Сеть | Orgon Quasar (тестнет) |
+| Исходный код контракта | [Deepalexon/orgon-discount-bond](https://github.com/Deepalexon/orgon-discount-bond) |
 
 Адрес контракта и сеть меняются на вкладке «Настройки», поэтому той же страницей можно управлять другим выпуском.
 
