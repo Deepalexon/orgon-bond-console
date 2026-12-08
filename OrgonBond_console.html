@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orgon Bond — консоль</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: рабочая консоль эмитента, спокойная и точная
+   IDEA: пульт реестра ценной бумаги — одна главная сводка, ниже разделы по ролям
+   PICTURE: крупная сводка выпуска: фаза, цена, обеспечение погашения
+   COLOUR and TYPE: бренд F2C/Orgon — чёрный, фиолетовый акцент; Inter + IBM Plex Mono для адресов
+   LAYOUT: шапка с кошельком, вкладки по ролям, формы в две колонки */
+:root{color-scheme:dark;--bg:#07070b;--pan:#111118;--pan2:#181822;--line:#262636;--ink:#ececf3;--mut:#9696ad;--acc:#9b4dff;--acc2:#c9a6ff;--ok:#3fcf8e;--warn:#f2b441;--bad:#ff5f5f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(900px 420px at 85% -10%,rgba(142,45,226,.22),transparent 70%);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.mono,code,input.mono,textarea.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+a{color:var(--acc2)}
+h1,h2,h3{margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:rgba(7,7,11,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.hbar{max-width:1240px;margin:0 auto;padding:12px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.brand{font-weight:700;font-size:17px;margin-right:auto;display:flex;gap:10px;align-items:center}
+.brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#3F0B81,#8E2DE2);display:inline-block}
+.pill{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--mut);white-space:nowrap}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:42px;background:linear-gradient(0.5turn,#3F0B81,#8E2DE2);color:#fff;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tab:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.tabs{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px);display:flex;gap:4px;overflow-x:auto}
+.tab{flex:none;background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;color:var(--mut);cursor:pointer;white-space:nowrap;font-weight:500}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+main{max-width:1240px;margin:0 auto;padding:22px max(3vw,14px) 60px}
+@media(max-width:600px){header{position:static}.hbar .pill{font-size:12px}}
+.note{border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--pan);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+.note.bad{border-left-color:var(--bad)}
+</style>
+<header>
+  <div class="hbar">
+    <div class="brand"><i aria-hidden="true"></i>Orgon Bond · консоль управления</div>
+    <span class="pill" id="netPill">—</span>
+    <span class="pill mono" id="bondPill" title="Контракт облигации">—</span>
+    <button class="btn" id="connectBtn">Подключить OrgonLink</button>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+</header>
+
+<main>
+<div id="globalNote"></div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px}
+.big{font-size:clamp(30px,4.4vw,46px);font-weight:700;letter-spacing:-.02em;line-height:1.05}
+.sub{color:var(--mut);font-size:13px}
+.phase{display:inline-block;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;background:rgba(155,77,255,.16);color:var(--acc2);margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+@media(max-width:560px){.stats{grid-template-columns:1fr 1fr}}
+.stat b{display:block;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:12px;background:var(--pan2);border-radius:99px;overflow:hidden;margin:12px 0 8px}
+.bar span{display:block;height:100%;background:linear-gradient(90deg,#3F0B81,#8E2DE2)}
+.bar.full span{background:var(--ok)}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 18px}
+.kv div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.flag{font-weight:600}.flag.on{color:var(--ok)}.flag.off{color:var(--mut)}.flag.alarm{color:var(--bad)}
+h2{font-size:19px;margin:6px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+</style>
+<section id="v-overview" data-view>
+  <div class="hero">
+    <div class="card">
+      <span class="phase" id="phase">Загрузка…</span>
+      <div class="big" id="heroName">—</div>
+      <div class="sub" id="heroIsin">ISIN —</div>
+      <div class="stats">
+        <div class="stat"><span class="sub">Цена сейчас</span><b id="sPrice">—</b><span class="sub" id="sPricePct"></span></div>
+        <div class="stat"><span class="sub">В обращении</span><b id="sSupply">—</b><span class="sub" id="sMax"></span></div>
+        <div class="stat"><span class="sub">До погашения</span><b id="sLeft">—</b><span class="sub" id="sMat"></span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row"><h2>Обеспечение погашения</h2><span class="flag" id="fundFlag">—</span></div>
+      <div class="bar" id="fundBar"><span style="width:0"></span></div>
+      <div class="kv" style="grid-template-columns:1fr">
+        <div><dt>Обязательства по номиналу</dt><dd id="fLiab">—</dd></div>
+        <div><dt>Внесено на контракт</dt><dd id="fRes">—</dd></div>
+        <div><dt>Не хватает</dt><dd id="fGap">—</dd></div>
+      </div>
+      <div class="row" style="margin-top:12px"><span class="sub" id="lastUpd">—</span><button class="btn ghost sm" id="refreshBtn">Обновить</button></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <h2>Параметры выпуска</h2>
+    <dl class="kv" id="params" style="margin:0"></dl>
+  </div>
+  <div class="card">
+    <div class="row"><h2>Мой кошелёк</h2><span class="sub mono" id="meAddr">не подключён</span></div>
+    <dl class="kv" id="mine" style="margin:0"></dl>
+  </div>
+</section>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+@media(max-width:420px){.grid2{grid-template-columns:1fr}}
+.fn{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.fn h3{font-size:15px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.fn h3 code{font-size:12px;color:var(--mut);font-weight:400}
+.fn p{margin:0;color:var(--mut);font-size:13.5px}
+.chip{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.chip.have{border-color:rgba(63,207,142,.5);color:var(--ok)}
+.chip.miss{border-color:rgba(255,95,95,.45);color:var(--bad)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+input.i,select.i,textarea.i{background:var(--pan2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:16px;min-height:42px;width:100%}
+textarea.i{min-height:76px;resize:vertical;font-size:14px}
+.out{font-size:13.5px;overflow-wrap:anywhere;min-height:1.4em}
+.out.ok{color:var(--ok)}.out.err{color:var(--bad)}.out.wait{color:var(--warn)}
+.gtitle{margin:4px 0 12px;color:var(--mut);font-size:14px}
+.sect{margin:22px 0 10px;font-size:16px}
+</style>
+<section id="v-investor" data-view hidden><p class="gtitle">Действия держателя облигаций. Для покупки и внесения средств сначала разрешите контракту списывать стейблкоин.</p><div class="grid2" data-group="investor"></div>
+  <h3 class="sect">Проверки и расчёты (без комиссии)</h3><div class="grid2" data-group="q"></div></section>
+<section id="v-registrar" data-view hidden><p class="gtitle">Функции регистратора (центрального депозитария): допуск инвесторов, аресты, принудительные переводы, зачисление и погашение пакетом.</p><div class="grid2" data-group="registrar"></div>
+  <style>
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:500}
+  td.n{text-align:right;white-space:nowrap}
+  .scroll{overflow-x:auto}
+  </style>
+  <div class="card" style="margin-top:16px">
+    <div class="row"><h2>Реестр держателей</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="regLoad">Загрузить реестр</button><button class="btn ghost sm" id="regToBatch">Подставить всех в погашение пакетом</button></div></div>
+    <p class="sub" id="regInfo">Реестр читается из контракта: holdersCount() и holderAt().</p>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Адрес</th><th class="n">Облигаций</th><th>Допуск</th><th>Арест</th></tr></thead><tbody id="regBody"></tbody></table></div>
+  </div>
+</section>
+<section id="v-kase" data-view hidden><p class="gtitle">Расчёты по сделкам KASE. Поставка против платежа (DvP) списывает стейблкоин у покупателя и передаёт облигации атомарно — покупатель заранее разрешает списание стейблкоина на адрес контракта облигации.</p><div class="grid2" data-group="kase"></div></section>
+<section id="v-issuer" data-view hidden><p class="gtitle">Функции эмитента: погашение, казначейство, настройки обращения, роли и экстренная пауза.</p><div class="grid2" data-group="issuer"></div></section>
+
+<style>
+.log{display:flex;flex-direction:column;gap:8px}
+.log div{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between}
+</style>
+<section id="v-log" data-view hidden>
+  <div class="row"><h2>Журнал операций</h2><button class="btn ghost sm" id="logClear">Очистить</button></div>
+  <p class="sub">Хранится только в этом браузере.</p>
+  <div class="log" id="log"></div>
+</section>
+
+<section id="v-settings" data-view hidden>
+  <div class="card" style="max-width:720px">
+    <h2>Настройки подключения</h2>
+    <div style="display:grid;gap:12px">
+      <label class="f">Сеть<select class="i" id="cNet"><option value="testnet">Orgon Quasar (тестнет)</option><option value="mainnet">Orgon (основная сеть)</option></select></label>
+      <label class="f">Адрес контракта облигации<input class="i mono" id="cBond"></label>
+      <label class="f">Нода (HTTP API) — для чтения без кошелька и сборки через ноду<input class="i mono" id="cNode"></label>
+      <label class="f">Обозреватель<input class="i mono" id="cExp"></label>
+      <label class="f">Лимит комиссии (fee limit), ORGON<input class="i" id="cFee" inputmode="decimal"></label>
+      <label class="f">Чтение данных<select class="i" id="cRead"><option value="auto">Авто: через кошелёк, если подключён, иначе через ноду</option><option value="wallet">Только через кошелёк</option><option value="node">Только через ноду</option></select></label>
+      <label class="f">Сборка транзакций<select class="i" id="cBuild"><option value="wallet">Через кошелёк (transactionBuilder)</option><option value="node">Через ноду с ручным ABI-кодированием, подпись в кошельке</option></select></label>
+      <label class="f">Формат адресов в массиве параметров (только для режима «Массив»)<select class="i" id="cFmt"><option value="0x">0x + 20 байт (рекомендуется)</option><option value="b58">base58 (o…)</option><option value="73">hex с префиксом 73</option></select></label>
+      <label class="f">Адреса контракта и отправителя для кошелька<select class="i" id="cWaddr"><option value="auto">Авто — подстраивается под версию OrgonLink (рекомендуется)</option><option value="b58">Всегда base58 (o…) — новые версии OrgonLink</option><option value="hex">Всегда hex 73… — старые версии OrgonLink</option></select></label>
+      <label class="f">Параметры функций для кошелька<select class="i" id="cWparam"><option value="abi">ABI-кодирование на странице, hex-строка (рекомендуется)</option><option value="typed">Массив {type, value} — кодирует кошелёк</option></select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="cPre" style="width:20px;height:20px">Проверять вызов симуляцией перед подписью</label>
+      <div class="row"><span class="sub" id="cMsg"></span><button class="btn" id="cSave">Сохранить</button></div>
+    </div>
+  </div>
+  <p class="sub" style="max-width:720px;margin-top:14px">Страница работает с OrgonLink, только если открыта по http(s): расширения не встраиваются в локальные файлы без отдельного разрешения. Если транзакция собирается с неверными адресами, переключите «Формат адресов» или «Сборку транзакций через ноду».</p>
+</section>
+</main>
+
+<script>
+/* ---- Orgon address + ABI helpers (no dependencies) ---- */
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const hexToBytes = h => new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)));
+const bytesToHex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const utf8 = s => new TextEncoder().encode(s);
+const sha256 = async b => new Uint8Array(await crypto.subtle.digest('SHA-256', b));
+
+function b58decode(s) {
+  let n = 0n;
+  for (const c of s) { const i = B58.indexOf(c); if (i < 0) throw new Error('Недопустимый символ в адресе'); n = n * 58n + BigInt(i); }
+  let hex = n.toString(16); if (hex.length % 2) hex = '0' + hex;
+  let lead = 0; for (const c of s) { if (c === '1') lead++; else break; }
+  return new Uint8Array([...new Array(lead).fill(0), ...hexToBytes(n === 0n ? '' : hex)]);
+}
+function b58encode(bytes) {
+  let n = 0n; for (const b of bytes) n = n * 256n + BigInt(b);
+  let s = ''; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const b of bytes) { if (b === 0) s = '1' + s; else break; }
+  return s;
+}
+/** Any accepted address form -> 20-byte hex without prefix. */
+async function addrToHex20(a) {
+  a = String(a || '').trim();
+  if (/^0x[0-9a-fA-F]{40}$/.test(a)) return a.slice(2).toLowerCase();
+  if (/^(41|73)[0-9a-fA-F]{40}$/.test(a)) return a.slice(2).toLowerCase();
+  if (!a) throw new Error('Пустой адрес');
+  const raw = b58decode(a);
+  if (raw.length !== 25) throw new Error('Неверная длина адреса: ' + a);
+  const body = raw.slice(0, 21), h = await sha256(await sha256(body));
+  for (let i = 0; i < 4; i++) if (h[i] !== raw[21 + i]) throw new Error('Неверная контрольная сумма адреса: ' + a);
+  if (body[0] !== 0x73 && body[0] !== 0x41) throw new Error('Адрес не из сети Orgon: ' + a);
+  return bytesToHex(body.slice(1));
+}
+/** 20-byte hex -> Orgon base58 (prefix 0x73, starts with "o"). */
+async function hex20ToAddr(h20) {
+  const body = new Uint8Array([0x73, ...hexToBytes(h20)]);
+  const h = await sha256(await sha256(body));
+  return b58encode(new Uint8Array([...body, ...h.slice(0, 4)]));
+}
+
+const word = big => BigInt(big).toString(16).padStart(64, '0');
+const padRight = h => h + '0'.repeat((64 - (h.length % 64)) % 64);
+
+/** params: [{type, value}] with values already normalised:
+ *  address -> hex20, uint* -> BigInt, bool -> boolean, bytes32 -> 64 hex, string -> string, address[] -> [hex20] */
+function abiEncode(params) {
+  const head = [], headSize = params.length * 32; let tail = '';
+  for (const p of params) {
+    if (p.type === 'string') {
+      head.push(word(headSize + tail.length / 2));
+      const b = utf8(p.value); tail += word(b.length) + padRight(bytesToHex(b));
+    } else if (p.type === 'address[]') {
+      head.push(word(headSize + tail.length / 2));
+      tail += word(p.value.length) + p.value.map(h => h.padStart(64, '0')).join('');
+    } else if (p.type === 'address') head.push(p.value.padStart(64, '0'));
+    else if (p.type === 'bool') head.push(word(p.value ? 1 : 0));
+    else if (p.type === 'bytes32') head.push(p.value);
+    else head.push(word(p.value)); // uint256 / uint8
+  }
+  return head.join('') + tail;
+}
+function abiDecode(type, hex) {
+  hex = (hex || '').replace(/^0x/, '');
+  if (!hex) throw new Error('Пустой ответ контракта');
+  const w = i => hex.slice(i * 64, i * 64 + 64);
+  if (type === 'bool') return BigInt('0x' + w(0)) !== 0n;
+  if (type === 'address') return w(0).slice(24);
+  if (type === 'bytes32') return '0x' + w(0);
+  if (type === 'string') {
+    const off = Number(BigInt('0x' + w(0))) * 2, len = Number(BigInt('0x' + hex.slice(off, off + 64)));
+    return new TextDecoder().decode(hexToBytes(hex.slice(off + 64, off + 64 + len * 2)));
+  }
+  return BigInt('0x' + w(0));
+}
+/** Error(string) revert data -> text */
+function decodeRevert(hex) {
+  hex = (hex || '').replace(/^0x/, '');
+  if (hex.startsWith('08c379a0')) { try { return abiDecode('string', hex.slice(8)); } catch (e) { /* fallthrough */ } }
+  return '';
+}
+function hexToText(h) { try { return new TextDecoder().decode(hexToBytes(String(h).replace(/^0x/, ''))); } catch (e) { return String(h); } }
+/** text or 0x-hex -> 64 hex chars */
+function toBytes32(v) {
+  v = String(v || '').trim();
+  if (/^0x[0-9a-fA-F]{64}$/.test(v)) return v.slice(2).toLowerCase();
+  const b = utf8(v); if (b.length > 32) throw new Error('Текст длиннее 32 байт: ' + v);
+  return padRight(bytesToHex(b)).padEnd(64, '0');
+}
+function parseUnits(s, dec) {
+  s = String(s).replace(/\s/g, '').replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Неверное число: ' + s);
+  const [i, f = ''] = s.split('.');
+  if (f.length > dec) throw new Error('Слишком много знаков после запятой (максимум ' + dec + ')');
+  return BigInt(i) * 10n ** BigInt(dec) + BigInt((f + '0'.repeat(dec)).slice(0, dec) || '0');
+}
+function formatUnits(v, dec, maxFrac) {
+  v = BigInt(v); const neg = v < 0n; if (neg) v = -v;
+  const base = 10n ** BigInt(dec), i = v / base;
+  let f = dec ? (v % base).toString().padStart(dec, '0') : '';
+  if (maxFrac !== undefined) f = f.slice(0, maxFrac);
+  f = f.replace(/0+$/, '');
+  const is = i.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return (neg ? '−' : '') + is + (f ? ',' + f : '');
+}
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const NETS = {
+  testnet: { label: 'Orgon Quasar · тестнет', node: 'https://quasargate.orgon.space', explorer: 'https://quasar.orgonscan.org' },
+  mainnet: { label: 'Orgon · основная сеть', node: 'https://tr80.orgon.space', explorer: 'https://orgonscan.org' }
+};
+const DEF = { net: 'testnet', bond: 'oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc', node: '', explorer: '', fee: '15000', read: 'auto', build: 'wallet', fmt: '0x', waddr: 'auto', wparam: 'abi', pre: true, v: 3 };
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+let cfg = (() => { const s = store.get('orgonBond.cfg', {}); if (s.v !== 3) { delete s.waddr; delete s.wparam; delete s.fmt; } return Object.assign({}, DEF, s, { v: 3 }); })();
+const nodeUrl = () => (cfg.node || NETS[cfg.net].node).replace(/\/+$/, '');
+const expUrl = () => (cfg.explorer || NETS[cfg.net].explorer).replace(/\/+$/, '');
+
+const st = { ow: null, me: '', meHex: '', payAddr: '', payDec: 6, paySym: 'USD', roles: {}, roleHash: {}, i: {}, holders: [] };
+const ROLES = [['ADMIN_ROLE', 'Эмитент (ADMIN)'], ['REGISTRAR_ROLE', 'Регистратор'], ['SETTLEMENT_ROLE', 'Расчётный агент KASE'], ['PAUSER_ROLE', 'Пауза']];
+const roleName = k => (ROLES.find(r => r[0] === k) || [k, k])[1];
+
+/* ---------- transport ---------- */
+async function nodePost(path, body) {
+  let r;
+  try { r = await fetch(nodeUrl() + path, { method: 'POST', body: JSON.stringify(body) }); }
+  catch (e) { throw new Error('Нода ' + nodeUrl() + ' недоступна из браузера (сеть или CORS). Подключите кошелёк или смените ноду в настройках.'); }
+  if (!r.ok) throw new Error('Нода ответила ' + r.status);
+  return r.json();
+}
+async function walletParams(params) {
+  const out = [];
+  for (const p of params) {
+    const a = async h => cfg.fmt === 'b58' ? await hex20ToAddr(h) : cfg.fmt === '73' ? '73' + h : '0x' + h;
+    let v = p.value;
+    if (p.type === 'address') v = await a(v);
+    else if (p.type === 'address[]') { const l = []; for (const h of v) l.push(await a(h)); v = l; }
+    else if (p.type === 'bytes32') v = '0x' + v;
+    else if (typeof v === 'bigint') v = v.toString();
+    out.push({ type: p.type, value: v });
+  }
+  return out;
+}
+const isHex = s => typeof s === 'string' && /^[0-9a-fA-F]+$/.test(s) && s.length % 2 === 0;
+function revertOf(r) {
+  const res = r && (r.result || {});
+  const data = r && r.constant_result && r.constant_result[0];
+  const reason = decodeRevert(data);
+  const failed = res.result === false || !!res.code || (r.transaction && r.transaction.ret && r.transaction.ret[0] && r.transaction.ret[0].ret === 'FAILED') || !!reason;
+  if (!failed) return '';
+  const msg = res.message ? (isHex(res.message) ? hexToText(res.message) : String(res.message)) : '';
+  return reason || msg || 'вызов отклонён контрактом';
+}
+/* Address form for the wallet depends on the OrgonLink version:
+   without visible:true the node wants hex (73…), with visible:true it wants base58 (o…).
+   Auto mode tries the remembered form and switches on "INVALID hex" / "INVALID base58". */
+const to73 = async a => '73' + await addrToHex20(a);
+function errText(x) {
+  if (!x) return '';
+  if (typeof x === 'string') return x;
+  if (x.message) return String(x.message);
+  if (x.Error) return String(x.Error);
+  if (x.result && x.result.message) return isHex(x.result.message) ? hexToText(x.result.message) : String(x.result.message);
+  try { return JSON.stringify(x); } catch (e) { return String(x); }
+}
+const wantedForm = x => { const s = errText(x); return /invalid base58/i.test(s) ? 'b58' : /invalid hex/i.test(s) ? 'hex' : ''; };
+async function viaWallet(call, addrs) {
+  const fixed = cfg.waddr === 'hex' || cfg.waddr === 'b58' ? cfg.waddr : '';
+  let form = fixed || st.addrForm || store.get('orgonBond.addrForm', 'b58');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const a = form === 'hex' ? await Promise.all(addrs.map(to73)) : addrs;
+    let r, err;
+    try { r = await call(a); } catch (e) { err = e; }
+    const bad = err || (r && (r.Error || (r.result && r.result.message)) ? r : null);
+    const want = bad ? wantedForm(bad) : '';
+    if (want && want !== form && !fixed) { form = want; continue; }
+    if (err) throw (err instanceof Error ? err : new Error(errText(err)));
+    if (r && r.Error) throw new Error(errText(r.Error));
+    st.addrForm = form; store.set('orgonBond.addrForm', form);
+    return r;
+  }
+  throw new Error('Кошелёк не принял адреса ни в base58, ни в hex');
+}
+async function rawConst(target, sig, params, owner) {
+  const mode = cfg.read === 'auto' ? (st.ow ? 'wallet' : 'node') : cfg.read;
+  if (mode === 'wallet') {
+    if (!st.ow) throw new Error('Кошелёк OrgonLink не подключён');
+    const wp = cfg.wparam === 'typed' ? await walletParams(params) : abiEncode(params);
+    try {
+      return await viaWallet(addrs => st.ow.transactionBuilder.triggerConstantContract(addrs[0], sig, { ownerAddress: addrs[1] }, wp), [target, owner || st.me || target]);
+    } catch (e) {
+      if (cfg.read !== 'auto') throw e;
+      try { return await nodePost('/wallet/triggerconstantcontract', { owner_address: owner || st.me || target, contract_address: target, function_selector: sig, parameter: abiEncode(params), visible: true }); }
+      catch (e2) { throw e; }
+    }
+  }
+  return nodePost('/wallet/triggerconstantcontract', { owner_address: owner || st.me || target, contract_address: target, function_selector: sig, parameter: abiEncode(params), visible: true });
+}
+async function view(sig, params = [], type = 'uint256', target = cfg.bond) {
+  const r = await rawConst(target, sig, params);
+  const why = revertOf(r); if (why) throw new Error(why);
+  const h = r.constant_result && r.constant_result[0];
+  if (h == null) throw new Error('Нет ответа на ' + sig);
+  return abiDecode(type, h);
+}
+async function send(sig, params, target = cfg.bond, onStage = () => {}) {
+  if (!st.ow || !st.me) throw new Error('Сначала подключите OrgonLink');
+  if (cfg.pre) {
+    onStage('Проверка вызова симуляцией…');
+    const why = revertOf(await rawConst(target, sig, params, st.me));
+    if (why) throw new Error('Контракт отклонит вызов: ' + why);
+  }
+  const feeLimit = Math.round(Number(String(cfg.fee).replace(',', '.')) * 1e6);
+  onStage('Сборка транзакции…');
+  let tx;
+  if (cfg.build === 'node') {
+    const r = await nodePost('/wallet/triggersmartcontract', { owner_address: st.me, contract_address: target, function_selector: sig, parameter: abiEncode(params), fee_limit: feeLimit, call_value: 0, visible: true });
+    tx = r.transaction;
+    if (!tx) throw new Error(r.result && r.result.message ? hexToText(r.result.message) : 'Нода не собрала транзакцию');
+  } else {
+    const wp = cfg.wparam === 'typed' ? await walletParams(params) : abiEncode(params);
+    const r = await viaWallet(addrs => st.ow.transactionBuilder.triggerSmartContract(addrs[0], sig, { feeLimit, callValue: 0, ownerAddress: addrs[1] }, wp), [target, st.me]);
+    tx = r && (r.transaction || (r.raw_data ? r : null));
+    if (!tx) throw new Error(r && r.result && r.result.message ? hexToText(r.result.message) : 'Кошелёк не собрал транзакцию');
+  }
+  onStage('Подтвердите транзакцию в OrgonLink…');
+  const signed = await st.ow.trx.sign(tx);
+  onStage('Отправка в сеть…');
+  const res = await st.ow.trx.sendRawTransaction(signed);
+  if (res && (res.result === false || res.code)) throw new Error('Сеть отклонила транзакцию: ' + (res.message ? (isHex(res.message) ? hexToText(res.message) : res.message) : res.code));
+  return (res && (res.txid || (res.transaction && res.transaction.txID))) || signed.txID || tx.txID;
+}
+async function receipt(txid) {
+  for (let k = 0; k < 12; k++) {
+    await sleep(2500);
+    let info = null;
+    try {
+      if (st.ow && st.ow.trx && st.ow.trx.getTransactionInfo) info = await st.ow.trx.getTransactionInfo(txid);
+      else info = await nodePost('/wallet/gettransactioninfobyid', { value: txid });
+    } catch (e) { return null; }
+    if (info && info.id) {
+      const rr = info.receipt && info.receipt.result;
+      if (rr && rr !== 'SUCCESS') return { ok: false, why: decodeRevert(info.contractResult && info.contractResult[0]) || (info.resMessage ? hexToText(info.resMessage) : rr) };
+      return { ok: true };
+    }
+  }
+  return null;
+}
+
+/* ---------- formatting ---------- */
+const pay = v => formatUnits(v, st.payDec, 6) + ' ' + st.paySym;
+const date = t => t ? new Date(Number(t) * 1000).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const shortA = a => a ? a.slice(0, 6) + '…' + a.slice(-5) : '—';
+const aLink = a => `<a class="mono" href="${esc(expUrl())}/address/${esc(a)}" target="_blank" rel="noopener">${esc(shortA(a))}</a>`;
+const flag = (on, yes = 'да', no = 'нет', alarm) => `<span class="flag ${on ? (alarm ? 'alarm' : 'on') : 'off'}">${on ? yes : no}</span>`;
+const CANT = ['можно переводить', 'обращение на паузе', 'торги закрыты (дата фиксации реестра)', 'адрес не в белом списке', 'адрес арестован', 'недостаточно облигаций', 'недопустимый получатель'];
+
+/* ---------- functions ---------- */
+const A = (n, t, ph) => ({ n, t, ph });
+const F = [
+  { g: 'investor', t: 'Разрешить списание стейблкоина', sig: 'approve(address,uint256)', target: 'pay', a: [A('Сумма', 'pay', 'например 10000')], fixedSpender: true, d: 'Разрешает контракту облигации списывать ваш стейблкоин: нужно перед покупкой, DvP-расчётом или внесением средств на погашение.' },
+  { g: 'investor', t: 'Купить облигации', sig: 'subscribe(uint256)', a: [A('Количество облигаций', 'bonds')], d: 'Прямая покупка по текущей расчётной цене, если эмитент её разрешил. Стейблкоин уходит на счёт эмитента.' },
+  { g: 'investor', t: 'Погасить мои облигации', sig: 'redeem()', a: [], d: 'После даты погашения: все ваши облигации сжигаются, вы получаете номинал. Пауза не блокирует погашение.' },
+  { g: 'investor', t: 'Перевести облигации', sig: 'transfer(address,uint256)', a: [A('Получатель', 'addr'), A('Количество', 'bonds')], d: 'Работает, только если разрешены свободные переводы; оба адреса в белом списке и не арестованы.' },
+  { g: 'investor', t: 'Разрешить перевод облигаций', sig: 'approve(address,uint256)', a: [A('Кому', 'addr'), A('Количество', 'bonds')], d: 'Даёт другому адресу право перевести ваши облигации через transferFrom.' },
+  { g: 'investor', t: 'Перевести по разрешению', sig: 'transferFrom(address,address,uint256)', a: [A('От кого', 'addr'), A('Кому', 'addr'), A('Количество', 'bonds')], d: 'Перевод облигаций в пределах выданного вам разрешения.' },
+
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Белый список (KYC)', sig: 'setWhitelisted(address[],bool)', a: [A('Адреса — по одному в строке или через запятую', 'addrs'), A('Статус', 'bool', 'Допустить|Снять допуск')], d: 'Допускает инвесторов к владению облигацией после KYC или снимает допуск. Можно сразу списком.' },
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Арест / снятие ареста', sig: 'setFrozen(address,bool)', a: [A('Адрес', 'addr'), A('Статус', 'bool', 'Арестовать|Снять арест')], d: 'Арестованный адрес не может переводить и погашать облигации сам.' },
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Зачислить при размещении', sig: 'placeTo(address,uint256)', a: [A('Инвестор', 'addr'), A('Количество облигаций', 'bonds')], d: 'Зачисление облигаций после расчётов вне сети (например, фиат через клиринг KASE). Только в период размещения.' },
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Принудительный перевод', sig: 'forcedTransfer(address,address,uint256,bytes32)', a: [A('От кого', 'addr'), A('Кому', 'addr'), A('Количество', 'bonds'), A('Основание — номер решения (до 32 байт)', 'b32')], d: 'Наследство, решение суда, исправление ошибки, утеря ключей. Получатель должен быть в белом списке.' },
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Погасить пакетом', sig: 'redeemBatch(address[])', id: 'redeemBatch', a: [A('Адреса держателей', 'addrs')], d: 'Выплата номинала держателям из списка; арестованные пропускаются. Только после даты погашения и при достаточном обеспечении.' },
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Погасить арестованный пакет', sig: 'redeemFrozenTo(address,address,bytes32)', a: [A('Держатель (арестован)', 'addr'), A('Получатель выплаты', 'addr'), A('Основание', 'b32')], d: 'Погашение по решению суда или ЦД с выплатой на указанный адрес.' },
+
+  { g: 'kase', role: 'SETTLEMENT_ROLE', t: 'Размещение на аукционе (DvP)', sig: 'placeDvP(address,uint256,uint256)', a: [A('Инвестор', 'addr'), A('Количество облигаций', 'bonds'), A('Оплата итого (цена отсечения × количество)', 'pay')], d: 'Атомарно списывает оплату у инвестора на казначейство и зачисляет облигации. Оплата не выше номинала.' },
+  { g: 'kase', role: 'SETTLEMENT_ROLE', t: 'Расчёт сделки (DvP)', sig: 'settleDvP(address,address,uint256,uint256,bytes32)', a: [A('Продавец', 'addr'), A('Покупатель', 'addr'), A('Количество облигаций', 'bonds'), A('Оплата итого', 'pay'), A('Номер сделки KASE', 'b32')], d: 'Облигации продавец → покупатель, стейблкоин покупатель → продавец, в одной транзакции.' },
+  { g: 'kase', role: 'SETTLEMENT_ROLE', t: 'Расчёт сделки без оплаты в сети (FOP)', sig: 'settleFOP(address,address,uint256,bytes32)', a: [A('Продавец', 'addr'), A('Покупатель', 'addr'), A('Количество облигаций', 'bonds'), A('Номер сделки KASE', 'b32')], d: 'Перевод облигаций по сделке, оплата которой прошла через клиринг KASE.' },
+
+  { g: 'issuer', t: 'Разрешить списание стейблкоина', sig: 'approve(address,uint256)', target: 'pay', a: [A('Сумма', 'pay')], fixedSpender: true, d: 'Шаг перед внесением средств на погашение.' },
+  { g: 'issuer', t: 'Внести средства на погашение', sig: 'fundRedemption(uint256)', id: 'fund', a: [A('Сумма', 'pay')], d: 'Переводит стейблкоин на контракт под погашение. Нехватка видна на вкладке «Обзор».' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Вывести излишек', sig: 'withdrawExcess(address)', a: [A('Куда', 'addr')], d: 'Выводит только сумму сверх обязательств по непогашенным облигациям.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Аннулировать выкупленные облигации', sig: 'cancelTreasuryBonds(uint256)', a: [A('Количество', 'bonds')], d: 'Сжигает облигации, лежащие на счёте казначейства.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Задать ISIN', sig: 'setIsin(string)', a: [A('ISIN, 12 символов', 'str', 'KZ…')], d: 'Задаётся один раз, после регистрации выпуска в ЦД.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Счёт казначейства', sig: 'setTreasury(address)', a: [A('Новый адрес', 'addr')], d: 'Куда поступает оплата при размещении.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Прямая покупка инвесторами', sig: 'setDirectSubscription(bool)', a: [A('Режим', 'bool', 'Разрешить|Запретить')], d: 'Включает функцию subscribe() для инвесторов.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Свободные переводы', sig: 'setFreeTransfers(bool)', a: [A('Режим', 'bool', 'Разрешить|Только через расчёты KASE')], d: 'Выключено — облигации двигаются только через settleDvP / settleFOP.' },
+  { g: 'issuer', role: 'PAUSER_ROLE', t: 'Пауза обращения', sig: 'pause()', a: [], d: 'Экстренная остановка размещения и переводов. Погашение продолжает работать.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Снять паузу', sig: 'unpause()', a: [], d: 'Возобновляет обращение.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Выдать роль', sig: 'grantRole(bytes32,address)', a: [A('Роль', 'role'), A('Адрес', 'addr')], d: 'Передайте роли рабочим адресам; ADMIN лучше держать на мультисиге.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Отозвать роль', sig: 'revokeRole(bytes32,address)', a: [A('Роль', 'role'), A('Адрес', 'addr')], d: 'Свою роль ADMIN отозвать нельзя.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Вернуть посторонний токен', sig: 'rescueToken(address,address,uint256)', a: [A('Токен', 'addr'), A('Куда', 'addr'), A('Сумма в минимальных единицах', 'raw')], d: 'Для случайно присланных токенов. Стейблкоин погашения так вывести нельзя.' },
+];
+const Q = [
+  { t: 'Проверка перевода', sig: 'canTransfer(address,address,uint256)', out: 'uint8', a: [A('От кого', 'addr'), A('Кому', 'addr'), A('Количество', 'bonds')], fmt: v => CANT[Number(v)] || ('код ' + v), d: 'Пройдёт ли перевод — до отправки транзакции.' },
+  { t: 'Цена на дату', sig: 'priceAt(uint256)', out: 'uint256', a: [A('Дата и время (пусто — сейчас)', 'ts')], fmt: v => pay(v) + ' · ' + (Number(v * 1000000n / st.i.face) / 10000).toLocaleString('ru-RU') + '% номинала', d: 'Расчётная цена одной облигации по формуле контракта.' },
+  { t: 'Доходность при цене', sig: 'yieldBps(uint256,uint256)', out: 'uint256', a: [A('Цена одной облигации', 'pay'), A('Дата покупки (пусто — сейчас)', 'ts')], fmt: v => (Number(v) / 100).toLocaleString('ru-RU') + '% годовых', d: 'Простая ставка, Actual/365.' },
+  { t: 'Проверить адрес', custom: 'addr', a: [A('Адрес', 'addr')], d: 'Баланс облигаций, допуск и арест.' },
+  { t: 'Проверить роль', sig: 'hasRole(bytes32,address)', out: 'bool', a: [A('Роль', 'role'), A('Адрес', 'addr')], fmt: v => v ? 'роль есть' : 'роли нет', d: '' },
+];
+
+async function norm(arg, raw) {
+  const v = String(raw == null ? '' : raw).trim();
+  switch (arg.t) {
+    case 'addr': return { type: 'address', value: await addrToHex20(v) };
+    case 'addrs': { const l = v.split(/[\s,;]+/).filter(Boolean); if (!l.length) throw new Error('Список адресов пуст'); const h = []; for (const x of l) h.push(await addrToHex20(x)); return { type: 'address[]', value: h }; }
+    case 'bonds': if (!/^\d+$/.test(v) || v === '0') throw new Error('Количество облигаций — целое число больше нуля'); return { type: 'uint256', value: BigInt(v) };
+    case 'raw': if (!/^\d+$/.test(v)) throw new Error('Нужно целое число'); return { type: 'uint256', value: BigInt(v) };
+    case 'pay': return { type: 'uint256', value: parseUnits(v, st.payDec) };
+    case 'b32': return { type: 'bytes32', value: toBytes32(v) };
+    case 'bool': return { type: 'bool', value: v === '1' };
+    case 'str': return { type: 'string', value: v };
+    case 'role': { const h = st.roleHash[v]; if (!h) throw new Error('Роли не загружены — обновите обзор'); return { type: 'bytes32', value: h.replace(/^0x/, '') }; }
+    case 'ts': return { type: 'uint256', value: BigInt(v ? Math.floor(new Date(v).getTime() / 1000) : Math.floor(Date.now() / 1000)) };
+  }
+  throw new Error('Неизвестный тип ' + arg.t);
+}
+function inputHtml(arg, k) {
+  const id = 'x' + k;
+  if (arg.t === 'bool') { const [y, n] = (arg.ph || 'Да|Нет').split('|'); return `<label class="f">${esc(arg.n)}<select class="i" name="${id}"><option value="1">${esc(y)}</option><option value="0">${esc(n)}</option></select></label>`; }
+  if (arg.t === 'role') return `<label class="f">${esc(arg.n)}<select class="i" name="${id}">${ROLES.map(r => `<option value="${r[0]}">${esc(r[1])}</option>`).join('')}</select></label>`;
+  if (arg.t === 'addrs') return `<label class="f">${esc(arg.n)}<textarea class="i mono" name="${id}" placeholder="o…"></textarea></label>`;
+  if (arg.t === 'ts') return `<label class="f">${esc(arg.n)}<input class="i" type="datetime-local" name="${id}"></label>`;
+  const mono = arg.t === 'addr' || arg.t === 'b32' ? ' mono' : '';
+  const im = arg.t === 'bonds' || arg.t === 'raw' ? ' inputmode="numeric"' : arg.t === 'pay' ? ' inputmode="decimal"' : '';
+  const ph = arg.ph || (arg.t === 'addr' ? 'o…' : arg.t === 'pay' ? 'сумма, например 1000,50' : '');
+  return `<label class="f">${esc(arg.n)}${arg.t === 'pay' ? ' <span data-unit></span>' : ''}<input class="i${mono}" name="${id}" autocomplete="off" placeholder="${esc(ph)}"${im}></label>`;
+}
+function renderForms() {
+  F.forEach((f, i) => {
+    const box = document.querySelector(`[data-group="${f.g}"]`);
+    const role = f.role ? `<span class="chip" data-role="${f.role}">${esc(roleName(f.role))}</span>` : '';
+    box.insertAdjacentHTML('beforeend', `<form class="fn" data-f="${i}"${f.id ? ` id="f-${f.id}"` : ''}><h3><span>${esc(f.t)}</span>${role}</h3><h3><code>${esc(f.sig)}</code></h3><p>${esc(f.d)}</p>${f.a.map(inputHtml).join('')}<button class="btn" type="submit">${f.a.length || f.sig.endsWith('()') ? 'Подписать и отправить' : 'Отправить'}</button><div class="out" aria-live="polite"></div></form>`);
+  });
+  Q.forEach((q, i) => {
+    document.querySelector('[data-group="q"]').insertAdjacentHTML('beforeend', `<form class="fn" data-q="${i}"><h3><span>${esc(q.t)}</span></h3>${q.sig ? `<h3><code>${esc(q.sig)}</code></h3>` : ''}${q.d ? `<p>${esc(q.d)}</p>` : ''}${q.a.map(inputHtml).join('')}<button class="btn ghost" type="submit">Проверить</button><div class="out" aria-live="polite"></div></form>`);
+  });
+}
+function setOut(form, cls, html) { const o = form.querySelector('.out'); o.className = 'out ' + cls; o.innerHTML = html; }
+async function onForm(e) {
+  const form = e.target.closest('form.fn'); if (!form) return;
+  e.preventDefault();
+  const btn = form.querySelector('button[type=submit]');
+  const vals = [...form.querySelectorAll('[name]')].map(el => el.value);
+  btn.disabled = true;
+  try {
+    if (form.dataset.q !== undefined) {
+      const q = Q[+form.dataset.q];
+      if (q.custom === 'addr') {
+        const p = await norm(q.a[0], vals[0]);
+        const [b, w, z] = await Promise.all([view('balanceOf(address)', [p]), view('whitelisted(address)', [p], 'bool'), view('frozen(address)', [p], 'bool')]);
+        setOut(form, 'ok', `Облигаций: <b>${b}</b> · допуск: ${w ? 'есть' : 'нет'} · арест: ${z ? 'да' : 'нет'}`);
+      } else {
+        const params = []; for (let k = 0; k < q.a.length; k++) params.push(await norm(q.a[k], vals[k]));
+        const v = await view(q.sig, params, q.out);
+        setOut(form, 'ok', esc(q.fmt(v)));
+      }
+      return;
+    }
+    const f = F[+form.dataset.f];
+    const params = [];
+    if (f.fixedSpender) params.push({ type: 'address', value: await addrToHex20(cfg.bond) });
+    for (let k = 0; k < f.a.length; k++) params.push(await norm(f.a[k], vals[k]));
+    const target = f.target === 'pay' ? st.payAddr : cfg.bond;
+    if (!target) throw new Error('Адрес стейблкоина не загружен — обновите обзор');
+    const txid = await send(f.sig, params, target, s => setOut(form, 'wait', esc(s)));
+    const link = `<a class="mono" href="${esc(expUrl())}/transaction/${esc(txid)}" target="_blank" rel="noopener">${esc(String(txid).slice(0, 16))}…</a>`;
+    setOut(form, 'wait', 'Отправлено: ' + link + ' — ждём подтверждения…');
+    addLog(f.t, f.sig, 'отправлено', txid);
+    const rc = await receipt(txid);
+    if (rc && !rc.ok) { setOut(form, 'err', 'Транзакция не прошла: ' + esc(rc.why) + ' · ' + link); addLog(f.t, f.sig, 'ошибка: ' + rc.why, txid); }
+    else { setOut(form, 'ok', (rc ? 'Выполнено: ' : 'Отправлено (статус не получен): ') + link); if (rc) addLog(f.t, f.sig, 'выполнено', txid); }
+    refresh();
+  } catch (err) {
+    setOut(form, 'err', esc(err && err.message ? err.message : typeof err === 'string' ? err : JSON.stringify(err)));
+  } finally { btn.disabled = false; }
+}
+
+/* ---------- overview ---------- */
+async function refresh() {
+  try {
+    const bondHex = await addrToHex20(cfg.bond);
+    const S = (sig, type) => view(sig, [], type);
+    const keys = [['name', 'string'], ['symbol', 'string'], ['isin', 'string'], ['FACE_CURRENCY', 'string'], ['paymentToken', 'address'], ['paymentDecimals', 'uint8'], ['faceValue'], ['rateBps'], ['issueDate'], ['maturityDate'], ['placementEndDate'], ['tradingCutoffDate'], ['maxSupply'], ['totalSupply'], ['totalRedeemed'], ['totalCancelled'], ['treasury', 'address'], ['paused', 'bool'], ['directSubscriptionEnabled', 'bool'], ['freeTransfersEnabled', 'bool'], ['currentPrice'], ['redemptionLiability'], ['redemptionReserve'], ['holdersCount'], ['ADMIN_ROLE', 'bytes32'], ['REGISTRAR_ROLE', 'bytes32'], ['SETTLEMENT_ROLE', 'bytes32'], ['PAUSER_ROLE', 'bytes32']];
+    const vals = await Promise.all(keys.map(([k, t]) => S(k + '()', t || 'uint256')));
+    const i = {}; keys.forEach(([k], n) => i[k] = vals[n]); st.i = i; i.face = i.faceValue;
+    ROLES.forEach(([r]) => st.roleHash[r] = i[r]);
+    st.payAddr = await hex20ToAddr(i.paymentToken); st.payDec = Number(i.paymentDecimals);
+    try { st.paySym = await view('symbol()', [], 'string', st.payAddr) || i.FACE_CURRENCY; } catch (e) { st.paySym = i.FACE_CURRENCY || 'USD'; }
+    document.querySelectorAll('[data-unit]').forEach(el => el.textContent = '(' + st.paySym + ')');
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const ph = now < i.issueDate ? 'Размещение ещё не началось' : now < i.placementEndDate ? 'Идёт первичное размещение' : now < i.tradingCutoffDate ? 'Обращение' : now < i.maturityDate ? 'Торги закрыты, реестр зафиксирован' : 'Погашение';
+    $('#phase').textContent = i.paused ? ph + ' · ПАУЗА' : ph;
+    $('#heroName').textContent = i.name || '—';
+    $('#heroIsin').textContent = (i.symbol ? i.symbol + ' · ' : '') + 'ISIN ' + (i.isin || 'не задан');
+    $('#sPrice').textContent = pay(i.currentPrice);
+    $('#sPricePct').textContent = (Number(i.currentPrice * 1000000n / i.face) / 10000).toLocaleString('ru-RU') + '% номинала';
+    $('#sSupply').textContent = i.totalSupply.toLocaleString('ru-RU');
+    $('#sMax').textContent = 'из ' + i.maxSupply.toLocaleString('ru-RU') + ' · погашено ' + i.totalRedeemed;
+    const left = i.maturityDate > now ? Number(i.maturityDate - now) : 0;
+    $('#sLeft').textContent = left ? Math.ceil(left / 86400) + ' дн.' : 'наступило';
+    $('#sMat').textContent = date(i.maturityDate);
+    const pct = i.redemptionLiability > 0n ? Number(i.redemptionReserve * 1000n / i.redemptionLiability) / 10 : 100;
+    const gap = i.redemptionLiability > i.redemptionReserve ? i.redemptionLiability - i.redemptionReserve : 0n;
+    $('#fundBar').classList.toggle('full', gap === 0n);
+    $('#fundBar span').style.width = Math.min(100, pct) + '%';
+    $('#fundFlag').innerHTML = gap === 0n ? '<span class="flag on">обеспечено полностью</span>' : `<span class="flag off">${pct.toLocaleString('ru-RU')}%</span>`;
+    $('#fLiab').textContent = pay(i.redemptionLiability); $('#fRes').textContent = pay(i.redemptionReserve); $('#fGap').textContent = gap ? pay(gap) : '—';
+    const fund = document.querySelector('#f-fund [name]'); if (fund && gap && !fund.value) fund.value = formatUnits(gap, st.payDec).replace(/ /g, '');
+    const P = [
+      ['Номинал', pay(i.faceValue) + ' (' + i.FACE_CURRENCY + ')'], ['Доходность', (Number(i.rateBps) / 100).toLocaleString('ru-RU') + '% годовых'],
+      ['Начало размещения', date(i.issueDate)], ['Конец размещения', date(i.placementEndDate)], ['Закрытие торгов', date(i.tradingCutoffDate)], ['Погашение', date(i.maturityDate)],
+      ['Объём выпуска', i.maxSupply.toLocaleString('ru-RU') + ' шт.'], ['Аннулировано', String(i.totalCancelled)], ['Держателей', String(i.holdersCount)],
+      ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Прямая покупка', flag(i.directSubscriptionEnabled, 'разрешена', 'выключена')], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только KASE')],
+      ['Стейблкоин', aLink(st.payAddr) + ' ' + esc(st.paySym)], ['Казначейство', aLink(await hex20ToAddr(i.treasury))], ['Контракт', aLink(cfg.bond)]
+    ];
+    $('#params').innerHTML = P.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${/^</.test(v) ? v : esc(v)}</dd></div>`).join('');
+    await refreshMine();
+    $('#lastUpd').textContent = 'Обновлено ' + new Date().toLocaleTimeString('ru-RU');
+    $('#globalNote').innerHTML = '';
+  } catch (e) {
+    $('#globalNote').innerHTML = `<div class="note bad">Не удалось прочитать контракт: ${esc(e && e.message || (typeof e === 'string' ? e : JSON.stringify(e)))}</div>`;
+  }
+}
+async function refreshMine() {
+  if (!st.me) { $('#mine').innerHTML = '<div><dt>Подключите OrgonLink, чтобы увидеть баланс и роли</dt><dd></dd></div>'; return; }
+  const me = { type: 'address', value: st.meHex }, bond = { type: 'address', value: await addrToHex20(cfg.bond) };
+  const [b, w, z, pb, pa, ...rs] = await Promise.all([view('balanceOf(address)', [me]), view('whitelisted(address)', [me], 'bool'), view('frozen(address)', [me], 'bool'),
+    view('balanceOf(address)', [me], 'uint256', st.payAddr), view('allowance(address,address)', [me, bond], 'uint256', st.payAddr),
+    ...ROLES.map(([r]) => view('hasRole(bytes32,address)', [{ type: 'bytes32', value: st.roleHash[r].slice(2) }, me], 'bool'))]);
+  ROLES.forEach(([r], n) => st.roles[r] = rs[n]);
+  document.querySelectorAll('[data-role]').forEach(c => { const h = st.roles[c.dataset.role]; c.className = 'chip ' + (h ? 'have' : 'miss'); c.title = h ? 'У вас есть эта роль' : 'У подключённого адреса нет этой роли'; });
+  const R = [['Облигаций', String(b)], ['Допуск (KYC)', flag(w, 'есть', 'нет')], ['Арест', flag(z, 'да', 'нет', true)], [st.paySym + ' на кошельке', pay(pb)], ['Разрешено контракту списать', pay(pa)],
+    ['Роли', ROLES.filter(([r]) => st.roles[r]).map(([, n]) => n).join(', ') || 'нет']];
+  if (b > 0n && st.i.currentPrice) R.splice(1, 0, ['Стоимость по расчётной цене', pay(b * st.i.currentPrice)]);
+  $('#mine').innerHTML = R.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${/^</.test(v) ? v : esc(v)}</dd></div>`).join('');
+}
+async function loadRegistry() {
+  const body = $('#regBody'); body.innerHTML = ''; $('#regInfo').textContent = 'Загрузка…';
+  try {
+    const n = Number(await view('holdersCount()')), lim = Math.min(n, 500), rows = [];
+    for (let k = 0; k < lim; k++) {
+      const h = await view('holderAt(uint256)', [{ type: 'uint256', value: BigInt(k) }], 'address');
+      const p = { type: 'address', value: h };
+      const [b, w, z] = await Promise.all([view('balanceOf(address)', [p]), view('whitelisted(address)', [p], 'bool'), view('frozen(address)', [p], 'bool')]);
+      const a = await hex20ToAddr(h); rows.push(a);
+      body.insertAdjacentHTML('beforeend', `<tr><td>${k + 1}</td><td>${aLink(a)}</td><td class="n">${b.toLocaleString('ru-RU')}</td><td>${flag(w, 'есть', 'нет')}</td><td>${flag(z, 'да', 'нет', true)}</td></tr>`);
+    }
+    st.holders = rows;
+    $('#regInfo').textContent = n ? `Держателей: ${n}` + (n > lim ? ` (показаны первые ${lim})` : '') : 'Держателей пока нет.';
+  } catch (e) { $('#regInfo').textContent = 'Ошибка: ' + (e.message || e); }
+}
+
+/* ---------- wallet ---------- */
+const findProvider = () => (window.tron && window.tron.tronWeb) || window.orgonWeb || window.tronWeb || null;
+async function connect() {
+  const btn = $('#connectBtn'); btn.disabled = true;
+  try {
+    let p = findProvider();
+    for (let k = 0; !p && k < 30; k++) { await sleep(100); p = findProvider(); }
+    if (!p) throw new Error('OrgonLink не найден. Установите расширение и откройте страницу по http(s), не как локальный файл.');
+    try { if (window.tron && window.tron.request) await window.tron.request({ method: 'tron_requestAccounts' }); else if (p.requestAccess) await p.requestAccess(); } catch (e) { throw new Error('Подключение отклонено: ' + (e.message || e)); }
+    st.ow = p;
+    const a = p.defaultAddress; st.me = (a && (a.base58 || (typeof a === 'string' ? a : ''))) || '';
+    if (!st.me) throw new Error('Кошелёк не вернул адрес — разблокируйте OrgonLink');
+    st.meHex = await addrToHex20(st.me);
+    btn.textContent = shortA(st.me); btn.classList.add('ghost');
+    $('#meAddr').textContent = st.me;
+    if (p.on && !st.listening) { st.listening = true; ['accountsChanged', 'disconnect', 'networkChanged'].forEach(ev => { try { p.on(ev, () => connect()); } catch (e) {} }); }
+    await refresh();
+  } catch (e) {
+    $('#globalNote').innerHTML = `<div class="note bad">${esc(e.message || e)}</div>`;
+  } finally { btn.disabled = false; }
+}
+
+/* ---------- log, tabs, settings ---------- */
+let LOG = store.get('orgonBond.log', []);
+function addLog(t, sig, status, txid) { LOG.unshift({ at: new Date().toLocaleString('ru-RU'), t, sig, status, txid, net: cfg.net }); LOG = LOG.slice(0, 200); store.set('orgonBond.log', LOG); drawLog(); }
+function drawLog() {
+  $('#log').innerHTML = LOG.length ? LOG.map(l => `<div><span><b>${esc(l.t)}</b> · <code>${esc(l.sig)}</code></span><span>${esc(l.status)}</span><span class="sub">${esc(l.at)}</span><a class="mono" target="_blank" rel="noopener" href="${esc((l.net === cfg.net ? expUrl() : NETS[l.net].explorer) + '/transaction/' + l.txid)}">${esc(String(l.txid).slice(0, 18))}…</a></div>`).join('') : '<p class="sub">Операций пока нет.</p>';
+}
+const TABS = [['overview', 'Обзор'], ['investor', 'Инвестор'], ['registrar', 'Регистратор'], ['kase', 'Расчёты KASE'], ['issuer', 'Эмитент'], ['log', 'Журнал'], ['settings', 'Настройки']];
+function show(name) {
+  if (!TABS.some(t => t[0] === name)) name = 'overview';
+  document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.id !== 'v-' + name);
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === name));
+}
+function fillSettings() {
+  $('#cNet').value = cfg.net; $('#cBond').value = cfg.bond; $('#cNode').value = cfg.node || NETS[cfg.net].node; $('#cExp').value = cfg.explorer || NETS[cfg.net].explorer;
+  $('#cFee').value = cfg.fee; $('#cRead').value = cfg.read; $('#cBuild').value = cfg.build; $('#cFmt').value = cfg.fmt; $('#cWaddr').value = cfg.waddr || 'auto'; $('#cWparam').value = cfg.wparam || 'abi'; $('#cPre').checked = !!cfg.pre;
+  $('#netPill').textContent = NETS[cfg.net].label; $('#bondPill').textContent = shortA(cfg.bond);
+}
+
+$('#tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab" role="tab" data-t="${k}">${n}</button>`).join('');
+$('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { location.hash = t.dataset.t; show(t.dataset.t); } });
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+renderForms();
+document.addEventListener('submit', onForm);
+$('#connectBtn').addEventListener('click', connect);
+$('#refreshBtn').addEventListener('click', refresh);
+$('#regLoad').addEventListener('click', loadRegistry);
+$('#regToBatch').addEventListener('click', async () => { if (!st.holders.length) await loadRegistry(); const t = document.querySelector('#f-redeemBatch textarea'); t.value = st.holders.join('\n'); location.hash = 'registrar'; t.focus(); });
+$('#logClear').addEventListener('click', () => { LOG = []; store.set('orgonBond.log', LOG); drawLog(); });
+$('#cNet').addEventListener('change', e => { $('#cNode').value = NETS[e.target.value].node; $('#cExp').value = NETS[e.target.value].explorer; });
+$('#cSave').addEventListener('click', async () => {
+  try {
+    await addrToHex20($('#cBond').value);
+    const net = $('#cNet').value;
+    cfg = { net, bond: $('#cBond').value.trim(), node: $('#cNode').value.trim() === NETS[net].node ? '' : $('#cNode').value.trim(), explorer: $('#cExp').value.trim() === NETS[net].explorer ? '' : $('#cExp').value.trim(), fee: $('#cFee').value.trim() || '15000', read: $('#cRead').value, build: $('#cBuild').value, fmt: $('#cFmt').value, waddr: $('#cWaddr').value, wparam: $('#cWparam').value, v: 3, pre: $('#cPre').checked };
+    store.set('orgonBond.cfg', cfg); fillSettings(); $('#cMsg').textContent = 'Сохранено'; refresh();
+  } catch (e) { $('#cMsg').textContent = e.message; }
+});
+fillSettings(); drawLog(); show(location.hash.slice(1));
+window.addEventListener('tron#initialized', () => { if (!st.ow) refresh(); }, { once: true });
+(async () => {
+  for (let k = 0; k < 30 && !findProvider(); k++) await sleep(100);
+  const p = findProvider();
+  if (p && p.defaultAddress && (p.defaultAddress.base58 || typeof p.defaultAddress === 'string')) await connect(); else await refresh();
+})();
+}
+</script>
+</body>
+</html>
