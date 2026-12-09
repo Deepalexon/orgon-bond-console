@@ -30,6 +30,8 @@ header{position:sticky;top:0;z-index:5;background:rgba(7,7,11,.86);backdrop-filt
 .brand{font-weight:700;font-size:17px;margin-right:auto;display:flex;gap:10px;align-items:center}
 .brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#3F0B81,#8E2DE2);display:inline-block}
 .pill{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--mut);white-space:nowrap}
+.hlink{font-size:14px;color:var(--mut);text-decoration:none;white-space:nowrap;padding:6px 2px}
+.hlink:hover,.hlink:focus-visible{color:var(--acc2)}
 .btn{border:0;border-radius:10px;padding:10px 16px;min-height:42px;background:linear-gradient(0.5turn,#3F0B81,#8E2DE2);color:#fff;font-weight:600;cursor:pointer}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
@@ -46,6 +48,8 @@ main{max-width:1240px;margin:0 auto;padding:22px max(3vw,14px) 60px}
 <header>
   <div class="hbar">
     <div class="brand"><i aria-hidden="true"></i>Orgon Bond · консоль управления</div>
+    <a class="hlink" href="https://docs.oris.space/orgon-bond-console" target="_blank" rel="noopener">Справка</a>
+    <a class="hlink" href="https://github.com/Deepalexon/orgonlink" target="_blank" rel="noopener">OrgonLink</a>
     <span class="pill" id="netPill">—</span>
     <span class="pill mono" id="bondPill" title="Контракт облигации">—</span>
     <button class="btn" id="connectBtn">Подключить OrgonLink</button>
@@ -175,7 +179,8 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
       <div class="row"><span class="sub" id="cMsg"></span><button class="btn" id="cSave">Сохранить</button></div>
     </div>
   </div>
-  <p class="sub" style="max-width:720px;margin-top:14px">Страница работает с OrgonLink, только если открыта по http(s): расширения не встраиваются в локальные файлы без отдельного разрешения. Если транзакция собирается с неверными адресами, переключите «Формат адресов» или «Сборку транзакций через ноду».</p>
+  <p class="sub" style="max-width:720px;margin-top:14px">Справка по работе со страницей: <a href="https://docs.oris.space/orgon-bond-console" target="_blank" rel="noopener">docs.oris.space/orgon-bond-console</a>. Кошелёк: <a href="https://github.com/Deepalexon/orgonlink" target="_blank" rel="noopener">OrgonLink на GitHub</a>.</p>
+  <p class="sub" style="max-width:720px;margin-top:8px">Страница работает с OrgonLink, только если открыта по http(s): расширения не встраиваются в локальные файлы без отдельного разрешения. Если транзакция собирается с неверными адресами, переключите «Формат адресов» или «Сборку транзакций через ноду».</p>
 </section>
 </main>
 
@@ -642,7 +647,7 @@ async function connect() {
   try {
     let p = findProvider();
     for (let k = 0; !p && k < 30; k++) { await sleep(100); p = findProvider(); }
-    if (!p) throw new Error('OrgonLink не найден. Установите расширение и откройте страницу по http(s), не как локальный файл.');
+    if (!p) { const e = new Error('OrgonLink не найден. Установите расширение и откройте страницу по http(s), не как локальный файл.'); e.noWallet = true; throw e; }
     try { if (window.tron && window.tron.request) await window.tron.request({ method: 'tron_requestAccounts' }); else if (p.requestAccess) await p.requestAccess(); } catch (e) { throw new Error('Подключение отклонено: ' + (e.message || e)); }
     st.ow = p;
     const a = p.defaultAddress; st.me = (a && (a.base58 || (typeof a === 'string' ? a : ''))) || '';
@@ -653,7 +658,7 @@ async function connect() {
     if (p.on && !st.listening) { st.listening = true; ['accountsChanged', 'disconnect', 'networkChanged'].forEach(ev => { try { p.on(ev, () => connect()); } catch (e) {} }); }
     await refresh();
   } catch (e) {
-    $('#globalNote').innerHTML = `<div class="note bad">${esc(e.message || e)}</div>`;
+    $('#globalNote').innerHTML = `<div class="note bad">${esc(e.message || e)}${e.noWallet ? ' <a href="https://github.com/Deepalexon/orgonlink" target="_blank" rel="noopener">Где взять OrgonLink</a>' : ''}</div>`;
   } finally { btn.disabled = false; }
 }
 
