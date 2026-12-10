@@ -169,6 +169,7 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
       <label class="f">Адрес контракта облигации<input class="i mono" id="cBond"></label>
       <label class="f">Нода (HTTP API) — для чтения без кошелька и сборки через ноду<input class="i mono" id="cNode"></label>
       <label class="f">Обозреватель<input class="i mono" id="cExp"></label>
+      <label class="f">Адрес помощника (Cloudflare Worker) — пусто, если помощник не нужен<input class="i mono" id="cAi" placeholder="https://orgon-bond-assistant….workers.dev"></label>
       <label class="f">Лимит комиссии (fee limit), ORGON<input class="i" id="cFee" inputmode="decimal"></label>
       <label class="f">Чтение данных<select class="i" id="cRead"><option value="auto">Авто: через кошелёк, если подключён, иначе через ноду</option><option value="wallet">Только через кошелёк</option><option value="node">Только через ноду</option></select></label>
       <label class="f">Сборка транзакций<select class="i" id="cBuild"><option value="wallet">Через кошелёк (transactionBuilder)</option><option value="node">Через ноду с ручным ABI-кодированием, подпись в кошельке</option></select></label>
@@ -183,6 +184,42 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
   <p class="sub" style="max-width:720px;margin-top:8px">Страница работает с OrgonLink, только если открыта по http(s): расширения не встраиваются в локальные файлы без отдельного разрешения. Если транзакция собирается с неверными адресами, переключите «Формат адресов» или «Сборку транзакций через ноду».</p>
 </section>
 </main>
+
+<style>
+.ai-fab{position:fixed;right:20px;bottom:20px;z-index:20;border:0;border-radius:999px;padding:12px 18px;min-height:48px;background:linear-gradient(0.5turn,#3F0B81,#8E2DE2);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+.ai-fab:focus-visible{outline:2px solid var(--acc2);outline-offset:3px}
+.ai-panel{position:fixed;right:20px;bottom:20px;z-index:21;width:min(420px,calc(100vw - 40px));height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column;background:var(--pan);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
+.ai-panel[hidden],.ai-fab[hidden]{display:none}
+.ai-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.ai-head b{margin-right:auto;font-size:15px}
+.ai-head button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:13px;padding:6px 8px;border-radius:8px}
+.ai-head button:hover,.ai-head button:focus-visible{color:var(--ink);background:var(--pan2)}
+.ai-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.ai-msg{max-width:92%;padding:9px 12px;border-radius:12px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ai-msg.user{align-self:flex-end;background:rgba(155,77,255,.22);white-space:pre-wrap}
+.ai-msg.bot{align-self:flex-start;background:var(--pan2)}
+.ai-msg.bot p{margin:0 0 8px}.ai-msg.bot p:last-child{margin:0}
+.ai-msg.bot ul,.ai-msg.bot ol{margin:0 0 8px;padding-left:20px}
+.ai-msg.bot code{font-size:12.5px;background:rgba(255,255,255,.06);padding:1px 4px;border-radius:4px}
+.ai-msg.err{align-self:flex-start;color:var(--bad);background:none;padding:0}
+.ai-msg.wait{color:var(--mut)}
+.ai-hint{color:var(--mut);font-size:13px}
+.ai-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ai-chips button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer;text-align:left}
+.ai-chips button:hover,.ai-chips button:focus-visible{border-color:var(--acc)}
+.ai-form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.ai-form textarea{flex:1;resize:none;min-height:44px;max-height:120px;background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
+.ai-form .btn{align-self:flex-end}
+.ai-foot{padding:0 12px 10px;color:var(--mut);font-size:11.5px}
+@media(max-width:600px){.ai-panel{right:0;bottom:0;width:100vw;height:85vh;border-radius:16px 16px 0 0}.ai-fab{right:14px;bottom:14px}}
+</style>
+<button class="ai-fab" id="aiFab" type="button" aria-controls="aiPanel" aria-expanded="false" hidden>Помощник</button>
+<section class="ai-panel" id="aiPanel" role="dialog" aria-label="Помощник по консоли" hidden>
+  <div class="ai-head"><b>Помощник по консоли</b><button type="button" id="aiNew">Новый диалог</button><button type="button" id="aiClose" aria-label="Закрыть">✕</button></div>
+  <div class="ai-log" id="aiLog" aria-live="polite"></div>
+  <form class="ai-form" id="aiForm"><textarea id="aiInput" rows="1" placeholder="Ваш вопрос…" aria-label="Вопрос помощнику"></textarea><button class="btn" type="submit" id="aiSend">Спросить</button></form>
+  <div class="ai-foot">Отвечает ИИ на основе справки и может ошибаться. Он не видит ваш кошелёк и не подписывает транзакции. Никогда не вводите сид-фразу и ключи.</div>
+</section>
 
 <script>
 /* ---- Orgon address + ABI helpers (no dependencies) ---- */
@@ -300,7 +337,7 @@ const NETS = {
   testnet: { label: 'Orgon Quasar · тестнет', node: 'https://quasargate.orgon.space', explorer: 'https://quasar.orgonscan.org' },
   mainnet: { label: 'Orgon · основная сеть', node: 'https://tr80.orgon.space', explorer: 'https://orgonscan.org' }
 };
-const DEF = { net: 'testnet', bond: 'oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc', node: '', explorer: '', fee: '15000', read: 'auto', build: 'wallet', fmt: '0x', waddr: 'auto', wparam: 'abi', pre: true, v: 3 };
+const DEF = { net: 'testnet', bond: 'oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc', node: '', explorer: '', fee: '15000', read: 'auto', build: 'wallet', fmt: '0x', waddr: 'auto', wparam: 'abi', pre: true, ai: '', v: 3 };
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 let cfg = (() => { const s = store.get('orgonBond.cfg', {}); if (s.v !== 3) { delete s.waddr; delete s.wparam; delete s.fmt; } return Object.assign({}, DEF, s, { v: 3 }); })();
 const nodeUrl = () => (cfg.node || NETS[cfg.net].node).replace(/\/+$/, '');
@@ -525,7 +562,8 @@ function renderForms() {
     document.querySelector('[data-group="q"]').insertAdjacentHTML('beforeend', `<form class="fn" data-q="${i}"><h3><span>${esc(q.t)}</span></h3>${q.sig ? `<h3><code>${esc(q.sig)}</code></h3>` : ''}${q.d ? `<p>${esc(q.d)}</p>` : ''}${q.a.map(inputHtml).join('')}<button class="btn ghost" type="submit">Проверить</button><div class="out" aria-live="polite"></div></form>`);
   });
 }
-function setOut(form, cls, html) { const o = form.querySelector('.out'); o.className = 'out ' + cls; o.innerHTML = html; }
+function setOut(form, cls, html) { const o = form.querySelector('.out'); o.className = 'out ' + cls; o.innerHTML = html; if (cls === 'err') noteErr((form.querySelector('h3 span') || {}).textContent, o.textContent); }
+function noteErr(op, text) { st.lastErr = (op ? op + ': ' : '') + String(text || '').trim(); }
 async function onForm(e) {
   const form = e.target.closest('form.fn'); if (!form) return;
   e.preventDefault();
@@ -609,6 +647,7 @@ async function refresh() {
     $('#globalNote').innerHTML = '';
   } catch (e) {
     $('#globalNote').innerHTML = `<div class="note bad">Не удалось прочитать контракт: ${esc(e && e.message || (typeof e === 'string' ? e : JSON.stringify(e)))}</div>`;
+    noteErr('Чтение контракта', e && e.message || e);
   }
 }
 async function refreshMine() {
@@ -618,6 +657,7 @@ async function refreshMine() {
     view('balanceOf(address)', [me], 'uint256', st.payAddr), view('allowance(address,address)', [me, bond], 'uint256', st.payAddr),
     ...ROLES.map(([r]) => view('hasRole(bytes32,address)', [{ type: 'bytes32', value: st.roleHash[r].slice(2) }, me], 'bool'))]);
   ROLES.forEach(([r], n) => st.roles[r] = rs[n]);
+  st.mine = { b, w, z, pb, pa };
   document.querySelectorAll('[data-role]').forEach(c => { const h = st.roles[c.dataset.role]; c.className = 'chip ' + (h ? 'have' : 'miss'); c.title = h ? 'У вас есть эта роль' : 'У подключённого адреса нет этой роли'; });
   const R = [['Облигаций', String(b)], ['Допуск (KYC)', flag(w, 'есть', 'нет')], ['Арест', flag(z, 'да', 'нет', true)], [st.paySym + ' на кошельке', pay(pb)], ['Разрешено контракту списать', pay(pa)],
     ['Роли', ROLES.filter(([r]) => st.roles[r]).map(([, n]) => n).join(', ') || 'нет']];
@@ -658,6 +698,7 @@ async function connect() {
     if (p.on && !st.listening) { st.listening = true; ['accountsChanged', 'disconnect', 'networkChanged'].forEach(ev => { try { p.on(ev, () => connect()); } catch (e) {} }); }
     await refresh();
   } catch (e) {
+    noteErr('Подключение кошелька', e.message || e);
     $('#globalNote').innerHTML = `<div class="note bad">${esc(e.message || e)}${e.noWallet ? ' <a href="https://github.com/Deepalexon/orgonlink" target="_blank" rel="noopener">Где взять OrgonLink</a>' : ''}</div>`;
   } finally { btn.disabled = false; }
 }
@@ -676,7 +717,8 @@ function show(name) {
 }
 function fillSettings() {
   $('#cNet').value = cfg.net; $('#cBond').value = cfg.bond; $('#cNode').value = cfg.node || NETS[cfg.net].node; $('#cExp').value = cfg.explorer || NETS[cfg.net].explorer;
-  $('#cFee').value = cfg.fee; $('#cRead').value = cfg.read; $('#cBuild').value = cfg.build; $('#cFmt').value = cfg.fmt; $('#cWaddr').value = cfg.waddr || 'auto'; $('#cWparam').value = cfg.wparam || 'abi'; $('#cPre').checked = !!cfg.pre;
+  $('#cFee').value = cfg.fee; $('#cRead').value = cfg.read; $('#cBuild').value = cfg.build; $('#cFmt').value = cfg.fmt; $('#cWaddr').value = cfg.waddr || 'auto'; $('#cWparam').value = cfg.wparam || 'abi'; $('#cPre').checked = !!cfg.pre; $('#cAi').value = cfg.ai || '';
+  $('#aiFab').hidden = !cfg.ai || !$('#aiPanel').hidden;
   $('#netPill').textContent = NETS[cfg.net].label; $('#bondPill').textContent = shortA(cfg.bond);
 }
 
@@ -694,11 +736,101 @@ $('#cNet').addEventListener('change', e => { $('#cNode').value = NETS[e.target.v
 $('#cSave').addEventListener('click', async () => {
   try {
     await addrToHex20($('#cBond').value);
-    const net = $('#cNet').value;
-    cfg = { net, bond: $('#cBond').value.trim(), node: $('#cNode').value.trim() === NETS[net].node ? '' : $('#cNode').value.trim(), explorer: $('#cExp').value.trim() === NETS[net].explorer ? '' : $('#cExp').value.trim(), fee: $('#cFee').value.trim() || '15000', read: $('#cRead').value, build: $('#cBuild').value, fmt: $('#cFmt').value, waddr: $('#cWaddr').value, wparam: $('#cWparam').value, v: 3, pre: $('#cPre').checked };
+    const net = $('#cNet').value, ai = $('#cAi').value.trim().replace(/\/+$/, '');
+    if (ai && !/^https:\/\//.test(ai)) throw new Error('Адрес помощника должен начинаться с https://');
+    cfg = { net, bond: $('#cBond').value.trim(), node: $('#cNode').value.trim() === NETS[net].node ? '' : $('#cNode').value.trim(), explorer: $('#cExp').value.trim() === NETS[net].explorer ? '' : $('#cExp').value.trim(), fee: $('#cFee').value.trim() || '15000', read: $('#cRead').value, build: $('#cBuild').value, fmt: $('#cFmt').value, waddr: $('#cWaddr').value, wparam: $('#cWparam').value, ai, v: 3, pre: $('#cPre').checked };
     store.set('orgonBond.cfg', cfg); fillSettings(); $('#cMsg').textContent = 'Сохранено'; refresh();
   } catch (e) { $('#cMsg').textContent = e.message; }
 });
+/* ---------- assistant ---------- */
+const AI_CHIPS = ['С чего начать эмитенту после развёртывания контракта?', 'Как провести размещение через аукцион KASE (DvP)?', 'Что происходит после закрытия торгов?', 'Как инвестору погасить облигации?'];
+st.chat = [];
+function mdLite(text) {
+  const inline = t => esc(t)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(https:\/\/[^\s<)»"]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  const out = []; let list = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const raw of String(text).split('\n')) {
+    const line = raw.trimEnd();
+    const ul = /^\s*[-*•]\s+(.*)$/.exec(line), ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (ul || ol) {
+      const tag = ul ? 'ul' : 'ol';
+      if (list !== tag) { close(); out.push(`<${tag}>`); list = tag; }
+      out.push(`<li>${inline((ul || ol)[1])}</li>`);
+    } else if (!line.trim()) close();
+    else { close(); out.push(`<p>${inline(line.replace(/^#+\s*/, ''))}</p>`); }
+  }
+  close();
+  return out.join('');
+}
+function aiContext() {
+  const i = st.i || {}, tab = (TABS.find(t => t[0] === (location.hash.slice(1) || 'overview')) || TABS[0])[1];
+  const txt = sel => { const el = $(sel); return el ? el.textContent.trim() : ''; };
+  const ctx = { tab, net: NETS[cfg.net].label, bond: cfg.bond, wallet: st.me || 'не подключён', lastError: st.lastErr || '' };
+  if (i.name) {
+    Object.assign(ctx, {
+      name: i.name + (i.symbol ? ' (' + i.symbol + ')' : ''), isin: i.isin || 'не задан', phase: txt('#phase'),
+      price: txt('#sPrice') + ' · ' + txt('#sPricePct'), supply: txt('#sSupply') + ' ' + txt('#sMax'),
+      funding: txt('#fundFlag') + '; не хватает: ' + txt('#fGap'),
+      dates: `размещение ${date(i.issueDate)} – ${date(i.placementEndDate)}; закрытие торгов ${date(i.tradingCutoffDate)}; погашение ${date(i.maturityDate)}`,
+      modes: `пауза: ${i.paused ? 'да' : 'нет'}; прямая покупка: ${i.directSubscriptionEnabled ? 'разрешена' : 'выключена'}; свободные переводы: ${i.freeTransfersEnabled ? 'разрешены' : 'только через KASE'}`,
+    });
+  }
+  if (st.me && st.mine) {
+    ctx.roles = ROLES.filter(([r]) => st.roles[r]).map(([, n]) => n);
+    if (!ctx.roles.length) ctx.roles = ['нет ролей'];
+    ctx.status = `допуск (белый список): ${st.mine.w ? 'есть' : 'нет'}; арест: ${st.mine.z ? 'да' : 'нет'}`;
+    ctx.balances = `облигаций: ${st.mine.b}; ${pay(st.mine.pb)} на кошельке; разрешено контракту списать: ${pay(st.mine.pa)}`;
+  }
+  return ctx;
+}
+function aiDraw() {
+  const log = $('#aiLog');
+  if (!st.chat.length) {
+    const chips = (st.lastErr ? ['Почему не прошла последняя операция?'] : []).concat(AI_CHIPS);
+    log.innerHTML = `<p class="ai-hint">Задайте вопрос о работе с консолью: роли, порядок операций, сообщения об ошибках. Помощник видит открытую вкладку, состояние выпуска и роли подключённого адреса.</p><div class="ai-chips">${chips.map(c => `<button type="button">${esc(c)}</button>`).join('')}</div>`;
+    return;
+  }
+  log.innerHTML = st.chat.map(m => m.role === 'user' ? `<div class="ai-msg user">${esc(m.content)}</div>`
+    : m.error ? `<div class="ai-msg err">${esc(m.error)}</div>`
+    : `<div class="ai-msg bot${m.content ? '' : ' wait'}">${m.content ? mdLite(m.content) : 'Думаю…'}</div>`).join('');
+  log.scrollTop = log.scrollHeight;
+}
+async function aiAsk(q) {
+  q = String(q || '').trim();
+  if (!q || st.aiBusy) return;
+  if (!cfg.ai) { st.chat.push({ role: 'user', content: q }, { role: 'assistant', content: '', error: 'Адрес помощника не задан во вкладке «Настройки».' }); aiDraw(); return; }
+  st.aiBusy = true; $('#aiSend').disabled = true; $('#aiInput').value = '';
+  st.chat.push({ role: 'user', content: q });
+  const bot = { role: 'assistant', content: '' }; st.chat.push(bot); aiDraw();
+  const history = st.chat.filter(m => !m.error && m !== bot && m.content).map(m => ({ role: m.role, content: m.content }));
+  try {
+    const r = await fetch(cfg.ai + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history, context: aiContext() }) });
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (e) {} throw new Error(m || 'Помощник ответил ' + r.status); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for (;;) { const { value, done } = await rd.read(); if (done) break; bot.content += dec.decode(value, { stream: true }); aiDraw(); }
+    bot.content += dec.decode();
+    if (!bot.content.trim()) throw new Error('Пустой ответ. Попробуйте ещё раз.');
+  } catch (e) {
+    bot.error = e instanceof TypeError ? 'Помощник недоступен: проверьте интернет и адрес помощника в «Настройках».' : (e.message || String(e));
+  } finally {
+    st.aiBusy = false; $('#aiSend').disabled = false; aiDraw(); $('#aiInput').focus();
+  }
+}
+function aiOpen(open) {
+  $('#aiPanel').hidden = !open; $('#aiFab').hidden = open || !cfg.ai; $('#aiFab').setAttribute('aria-expanded', String(open));
+  if (open) { aiDraw(); $('#aiInput').focus(); } else $('#aiFab').focus();
+}
+$('#aiFab').addEventListener('click', () => aiOpen(true));
+$('#aiClose').addEventListener('click', () => aiOpen(false));
+$('#aiNew').addEventListener('click', () => { if (!st.aiBusy) { st.chat = []; aiDraw(); $('#aiInput').focus(); } });
+$('#aiPanel').addEventListener('keydown', e => { if (e.key === 'Escape') aiOpen(false); });
+$('#aiLog').addEventListener('click', e => { const b = e.target.closest('.ai-chips button'); if (b) aiAsk(b.textContent); });
+$('#aiForm').addEventListener('submit', e => { e.preventDefault(); aiAsk($('#aiInput').value); });
+$('#aiInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiAsk(e.target.value); } });
+
 fillSettings(); drawLog(); show(location.hash.slice(1));
 window.addEventListener('tron#initialized', () => { if (!st.ow) refresh(); }, { once: true });
 (async () => {
