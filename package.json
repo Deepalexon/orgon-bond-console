@@ -1,6 +1,6 @@
 {
   "name": "orgon-bond-console",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Веб-консоль управления токенизированной облигацией OrgonDiscountBond через кошелёк OrgonLink",
   "license": "MIT",

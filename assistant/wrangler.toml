@@ -1,6 +1,9 @@
 name = "orgon-bond-assistant"
 main = "worker.js"
 compatibility_date = "2025-09-01"
+# Адрес на workers.dev нужен (его вызывает консоль); ссылки на предварительные версии — нет.
+workers_dev = true
+preview_urls = false
 
 # База знаний собирается из справки перед каждым деплоем.
 [build]
