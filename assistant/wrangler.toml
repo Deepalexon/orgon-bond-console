@@ -1,0 +1,31 @@
+name = "orgon-bond-assistant"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+# База знаний собирается из справки перед каждым деплоем.
+[build]
+command = "node build-knowledge.mjs"
+
+[vars]
+# Страницы, с которых принимаются вопросы (через запятую, без слеша в конце).
+# Для локальной проверки можно временно добавить http://localhost:3000
+ALLOWED_ORIGINS = "https://orgonscan.org"
+# claude-haiku-5-5 — быстро и недорого; claude-sonnet-5-5 — вдумчивее, дороже.
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = "1024"
+
+# Не больше 10 вопросов в минуту с одного IP (в пределах одной площадки Cloudflare).
+[[ratelimits]]
+name = "RATE_LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+# Журнал запросов в панели Cloudflare (Workers → orgon-bond-assistant → Logs).
+[observability]
+enabled = true
+
+# Ключ API задаётся секретом и в этот файл не попадает:
+#   npx wrangler secret put ANTHROPIC_API_KEY
