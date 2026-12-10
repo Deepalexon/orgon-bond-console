@@ -1,7 +1,7 @@
 """Сквозная проверка помощника: страница консоли → Worker (wrangler dev, локально) → поддельный Claude API.
 
 Что проверяется:
-  * кнопка «Помощник» появляется только когда задан адрес Worker;
+  * кнопка «Помощник» видна сразу (адрес Worker задан по умолчанию) и пропадает, если адрес стереть;
   * вопрос уходит в Worker вместе с контекстом страницы (вкладка, контракт, последняя ошибка);
   * Worker добавляет справку в системный промпт и передаёт ответ потоком;
   * ответ отображается по мере поступления, с разметкой (списки, жирный, код);
@@ -97,7 +97,8 @@ def run(worker_url):
         url = f'{ORIGIN}/OrgonBond_console.html'
 
         pg.goto(url); pg.wait_for_timeout(800)
-        assert pg.is_hidden('#aiFab'), 'без адреса помощника кнопки быть не должно'
+        assert pg.is_visible('#aiFab'), 'адрес помощника задан по умолчанию — кнопка должна быть видна'
+        assert pg.evaluate("document.getElementById('cAi').value") == 'https://orgon-bond-assistant.orgon.workers.dev'
 
         pg.evaluate("a => localStorage.setItem('orgonBond.cfg', JSON.stringify({ v: 3, ai: a }))", worker_url)
         pg.goto(url + '#investor'); pg.reload(); pg.wait_for_timeout(4000)  # смена только #хеша не перезагружает страницу
@@ -130,7 +131,8 @@ def run(worker_url):
         assert 'Белый список (KYC)' in body['system'][0]['text']
         q = body['messages'][-1]['content']
         assert '<page_context>' in q and 'Открытая вкладка: Инвестор' in q, q
-        assert 'Контракт облигации: oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc' in q, q
+        assert 'Контракт облигации: oN417Aw3UvTPH2ABBSweiSHaunYj1B2gV5' in q, q
+        assert 'Подключённый адрес: кошелёк OrgonLink не подключён' in q, q
         assert 'Последняя ошибка на странице: Чтение контракта' in q, q
         assert q.endswith('Почему не проходит перевод?')
 
