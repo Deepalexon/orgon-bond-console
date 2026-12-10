@@ -169,7 +169,7 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
       <label class="f">Адрес контракта облигации<input class="i mono" id="cBond"></label>
       <label class="f">Нода (HTTP API) — для чтения без кошелька и сборки через ноду<input class="i mono" id="cNode"></label>
       <label class="f">Обозреватель<input class="i mono" id="cExp"></label>
-      <label class="f">Адрес помощника (Cloudflare Worker) — пусто, если помощник не нужен<input class="i mono" id="cAi" placeholder="https://orgon-bond-assistant….workers.dev"></label>
+      <label class="f">Адрес помощника (Cloudflare Worker) — пусто: адрес по умолчанию<input class="i mono" id="cAi" placeholder="https://orgon-bond-assistant….workers.dev"></label>
       <label class="f">Лимит комиссии (fee limit), ORGON<input class="i" id="cFee" inputmode="decimal"></label>
       <label class="f">Чтение данных<select class="i" id="cRead"><option value="auto">Авто: через кошелёк, если подключён, иначе через ноду</option><option value="wallet">Только через кошелёк</option><option value="node">Только через ноду</option></select></label>
       <label class="f">Сборка транзакций<select class="i" id="cBuild"><option value="wallet">Через кошелёк (transactionBuilder)</option><option value="node">Через ноду с ручным ABI-кодированием, подпись в кошельке</option></select></label>
@@ -334,12 +334,13 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const NETS = {
-  testnet: { label: 'Orgon Quasar · тестнет', node: 'https://quasargate.orgon.space', explorer: 'https://quasar.orgonscan.org' },
-  mainnet: { label: 'Orgon · основная сеть', node: 'https://tr80.orgon.space', explorer: 'https://orgonscan.org' }
+  testnet: { label: 'Orgon Quasar · тестнет', node: 'https://quasargate.orgon.space', explorer: 'https://quasar.orgonscan.org', bond: 'oN417Aw3UvTPH2ABBSweiSHaunYj1B2gV5' },
+  mainnet: { label: 'Orgon · основная сеть', node: 'https://tr80.orgon.space', explorer: 'https://orgonscan.org', bond: '' } // адрес контракта в основной сети — после развёртывания
 };
-const DEF = { net: 'testnet', bond: 'oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc', node: '', explorer: '', fee: '15000', read: 'auto', build: 'wallet', fmt: '0x', waddr: 'auto', wparam: 'abi', pre: true, ai: '', v: 3 };
+const AI_URL = 'https://orgon-bond-assistant.orgon.workers.dev'; // помощник (Cloudflare Worker), см. assistant/README.md
+const DEF = { net: 'testnet', bond: NETS.testnet.bond, node: '', explorer: '', fee: '15000', read: 'auto', build: 'wallet', fmt: '0x', waddr: 'auto', wparam: 'abi', pre: true, ai: AI_URL, v: 3 };
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-let cfg = (() => { const s = store.get('orgonBond.cfg', {}); if (s.v !== 3) { delete s.waddr; delete s.wparam; delete s.fmt; } return Object.assign({}, DEF, s, { v: 3 }); })();
+let cfg = (() => { const s = store.get('orgonBond.cfg', {}); if (s.v !== 3) { delete s.waddr; delete s.wparam; delete s.fmt; } const c = Object.assign({}, DEF, s, { v: 3 }); if (!c.ai) c.ai = DEF.ai; return c; })();
 const nodeUrl = () => (cfg.node || NETS[cfg.net].node).replace(/\/+$/, '');
 const expUrl = () => (cfg.explorer || NETS[cfg.net].explorer).replace(/\/+$/, '');
 
@@ -732,11 +733,11 @@ $('#refreshBtn').addEventListener('click', refresh);
 $('#regLoad').addEventListener('click', loadRegistry);
 $('#regToBatch').addEventListener('click', async () => { if (!st.holders.length) await loadRegistry(); const t = document.querySelector('#f-redeemBatch textarea'); t.value = st.holders.join('\n'); location.hash = 'registrar'; t.focus(); });
 $('#logClear').addEventListener('click', () => { LOG = []; store.set('orgonBond.log', LOG); drawLog(); });
-$('#cNet').addEventListener('change', e => { $('#cNode').value = NETS[e.target.value].node; $('#cExp').value = NETS[e.target.value].explorer; });
+$('#cNet').addEventListener('change', e => { const n = NETS[e.target.value]; $('#cNode').value = n.node; $('#cExp').value = n.explorer; $('#cBond').value = n.bond; if (!n.bond) $('#cMsg').textContent = 'Укажите адрес контракта в этой сети'; });
 $('#cSave').addEventListener('click', async () => {
   try {
     await addrToHex20($('#cBond').value);
-    const net = $('#cNet').value, ai = $('#cAi').value.trim().replace(/\/+$/, '');
+    const net = $('#cNet').value, ai = $('#cAi').value.trim().replace(/\/+$/, '') || AI_URL;
     if (ai && !/^https:\/\//.test(ai)) throw new Error('Адрес помощника должен начинаться с https://');
     cfg = { net, bond: $('#cBond').value.trim(), node: $('#cNode').value.trim() === NETS[net].node ? '' : $('#cNode').value.trim(), explorer: $('#cExp').value.trim() === NETS[net].explorer ? '' : $('#cExp').value.trim(), fee: $('#cFee').value.trim() || '15000', read: $('#cRead').value, build: $('#cBuild').value, fmt: $('#cFmt').value, waddr: $('#cWaddr').value, wparam: $('#cWparam').value, ai, v: 3, pre: $('#cPre').checked };
     store.set('orgonBond.cfg', cfg); fillSettings(); $('#cMsg').textContent = 'Сохранено'; refresh();
@@ -768,7 +769,7 @@ function mdLite(text) {
 function aiContext() {
   const i = st.i || {}, tab = (TABS.find(t => t[0] === (location.hash.slice(1) || 'overview')) || TABS[0])[1];
   const txt = sel => { const el = $(sel); return el ? el.textContent.trim() : ''; };
-  const ctx = { tab, net: NETS[cfg.net].label, bond: cfg.bond, wallet: st.me || 'не подключён', lastError: st.lastErr || '' };
+  const ctx = { tab, net: NETS[cfg.net].label, bond: cfg.bond, wallet: st.me || 'кошелёк OrgonLink не подключён', lastError: st.lastErr || '' };
   if (i.name) {
     Object.assign(ctx, {
       name: i.name + (i.symbol ? ' (' + i.symbol + ')' : ''), isin: i.isin || 'не задан', phase: txt('#phase'),
