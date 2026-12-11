@@ -20,6 +20,8 @@ MOCK = r"""
     'priceAt(uint256)':['uint256',952380952n], 'canTransfer(address,address,uint256)':['uint256',3n]
   };
   window.__calls = [];
+  // этот тест проверяет сборку через кошелёк (формы адресов для разных версий OrgonLink)
+  if (!localStorage.getItem('orgonBond.cfg')) localStorage.setItem('orgonBond.cfg', JSON.stringify({ build: 'wallet', v: 4 }));
   const enc = (t,v) => t==='string' ? abiEncode([{type:'string',value:v}]) : t==='address' ? v.padStart(64,'0') : t==='bool' ? (v?'1':'0').padStart(64,'0') : t==='bytes32' ? v : v.toString(16).padStart(64,'0');
   const tb = {
     async triggerConstantContract(target, sig, o, params) {
@@ -33,7 +35,7 @@ MOCK = r"""
       if (!v) { window.__calls.push({sim:sig, params}); return {result:{result:true}, constant_result:['']}; }
       return {result:{result:true}, constant_result:[enc(v[0], v[1])]};
     },
-    async triggerSmartContract(target, sig, opts, params) { const owner = opts.ownerAddress; if (!/^73/.test(owner||'') || typeof params !== 'string') return {Error:'INVALID hex String'}; window.__calls.push({target, sig, opts, params, owner}); return {result:{result:true}, transaction:{raw_data:{}, txID:'ab'.repeat(32)}}; }
+    async triggerSmartContract(target, sig, opts, params) { const owner = opts.ownerAddress; if (!/^73/.test(owner||'') || typeof params !== 'string') return {Error:'INVALID hex String'}; window.__calls.push({target, sig, opts, params, owner}); const data = 'deadbeef' + params, raw = '0a02' + data; const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(raw.match(/../g).map(x => parseInt(x, 16))))), b => b.toString(16).padStart(2, '0')).join(''); return {result:{result:true}, transaction:{txID:id, raw_data_hex:raw, raw_data:{contract:[{type:'TriggerSmartContract', parameter:{value:{data, owner_address:owner, contract_address:target}}}]}}}; }
   };
   const ow = { defaultAddress:{base58:'oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc'}, transactionBuilder: tb,
     trx: { async sign(t){return t;}, async sendRawTransaction(t){return {result:true, txid:t.txID};}, async getTransactionInfo(id){return {id, receipt:{result:'SUCCESS'}};} },
