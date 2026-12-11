@@ -1,12 +1,12 @@
 {
   "name": "orgon-bond-console",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "Веб-консоль управления токенизированной облигацией OrgonDiscountBond через кошелёк OrgonLink",
   "license": "MIT",
   "scripts": {
     "test": "node test/lib.test.js",
-    "test:e2e": "python3 test/e2e_wallet_base58.py && python3 test/e2e_wallet_hex.py",
+    "test:e2e": "python3 test/e2e_wallet_base58.py && python3 test/e2e_wallet_hex.py && python3 test/e2e_build_check.py",
     "test:assistant": "cd assistant && npm test && cd .. && python3 test/e2e_assistant.py"
   },
   "devDependencies": {
