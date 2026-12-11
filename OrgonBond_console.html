@@ -172,7 +172,7 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
       <label class="f">Адрес помощника (Cloudflare Worker) — пусто: адрес по умолчанию<input class="i mono" id="cAi" placeholder="https://orgon-bond-assistant….workers.dev"></label>
       <label class="f">Лимит комиссии (fee limit), ORGON<input class="i" id="cFee" inputmode="decimal"></label>
       <label class="f">Чтение данных<select class="i" id="cRead"><option value="auto">Авто: через кошелёк, если подключён, иначе через ноду</option><option value="wallet">Только через кошелёк</option><option value="node">Только через ноду</option></select></label>
-      <label class="f">Сборка транзакций<select class="i" id="cBuild"><option value="wallet">Через кошелёк (transactionBuilder)</option><option value="node">Через ноду с ручным ABI-кодированием, подпись в кошельке</option></select></label>
+      <label class="f">Сборка транзакций<select class="i" id="cBuild"><option value="node">Через ноду, ABI-кодирование на странице, подпись в кошельке (рекомендуется)</option><option value="wallet">Через кошелёк (transactionBuilder) — при ошибке собирается через ноду</option></select></label>
       <label class="f">Формат адресов в массиве параметров (только для режима «Массив»)<select class="i" id="cFmt"><option value="0x">0x + 20 байт (рекомендуется)</option><option value="b58">base58 (o…)</option><option value="73">hex с префиксом 73</option></select></label>
       <label class="f">Адреса контракта и отправителя для кошелька<select class="i" id="cWaddr"><option value="auto">Авто — подстраивается под версию OrgonLink (рекомендуется)</option><option value="b58">Всегда base58 (o…) — новые версии OrgonLink</option><option value="hex">Всегда hex 73… — старые версии OrgonLink</option></select></label>
       <label class="f">Параметры функций для кошелька<select class="i" id="cWparam"><option value="abi">ABI-кодирование на странице, hex-строка (рекомендуется)</option><option value="typed">Массив {type, value} — кодирует кошелёк</option></select></label>
@@ -338,9 +338,9 @@ const NETS = {
   mainnet: { label: 'Orgon · основная сеть', node: 'https://tr80.orgon.space', explorer: 'https://orgonscan.org', bond: '' } // адрес контракта в основной сети — после развёртывания
 };
 const AI_URL = 'https://orgon-bond-assistant.orgon.workers.dev'; // помощник (Cloudflare Worker), см. assistant/README.md
-const DEF = { net: 'testnet', bond: NETS.testnet.bond, node: '', explorer: '', fee: '15000', read: 'auto', build: 'wallet', fmt: '0x', waddr: 'auto', wparam: 'abi', pre: true, ai: AI_URL, v: 3 };
+const DEF = { net: 'testnet', bond: NETS.testnet.bond, node: '', explorer: '', fee: '15000', read: 'auto', build: 'node', fmt: '0x', waddr: 'auto', wparam: 'abi', pre: true, ai: AI_URL, v: 4 };
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-let cfg = (() => { const s = store.get('orgonBond.cfg', {}); if (s.v !== 3) { delete s.waddr; delete s.wparam; delete s.fmt; } const c = Object.assign({}, DEF, s, { v: 3 }); if (!c.ai) c.ai = DEF.ai; return c; })();
+let cfg = (() => { const s = store.get('orgonBond.cfg', {}); if ((s.v || 0) < 3) { delete s.waddr; delete s.wparam; delete s.fmt; } if ((s.v || 0) < 4) delete s.build; const c = Object.assign({}, DEF, s, { v: 4 }); if (!c.ai) c.ai = DEF.ai; return c; })();
 const nodeUrl = () => (cfg.node || NETS[cfg.net].node).replace(/\/+$/, '');
 const expUrl = () => (cfg.explorer || NETS[cfg.net].explorer).replace(/\/+$/, '');
 
@@ -431,6 +431,22 @@ async function view(sig, params = [], type = 'uint256', target = cfg.bond) {
   if (h == null) throw new Error('Нет ответа на ' + sig);
   return abiDecode(type, h);
 }
+/* Проверка перед подписью: OrgonLink подписывает txID как есть, поэтому страница сама сверяет,
+   что транзакция вызывает нужный контракт от нужного адреса ровно с введёнными параметрами. */
+async function txProblem(tx, params, target) {
+  const c = tx && tx.raw_data && tx.raw_data.contract && tx.raw_data.contract[0];
+  const v = c && c.parameter && c.parameter.value;
+  if (!v || c.type !== 'TriggerSmartContract') return 'нет вызова контракта';
+  const data = String(v.data || '').toLowerCase(), want = abiEncode(params).toLowerCase();
+  if (data.length !== 8 + want.length || data.slice(8) !== want) return 'параметры вызова потеряны или изменены';
+  try { if (await addrToHex20(v.contract_address) !== await addrToHex20(target)) return 'другой контракт'; } catch (e) { return 'другой контракт'; }
+  try { if (await addrToHex20(v.owner_address) !== st.meHex) return 'другой отправитель'; } catch (e) { return 'другой отправитель'; }
+  if (Number(v.call_value || 0) !== 0) return 'перевод ORGON в вызове';
+  const raw = String(tx.raw_data_hex || '').toLowerCase();
+  if (!/^[0-9a-f]+$/.test(raw) || !raw.includes(data)) return 'нет тела транзакции';
+  if (bytesToHex(await sha256(hexToBytes(raw))) !== String(tx.txID || '').toLowerCase()) return 'txID не совпадает с телом транзакции';
+  return '';
+}
 async function send(sig, params, target = cfg.bond, onStage = () => {}) {
   if (!st.ow || !st.me) throw new Error('Сначала подключите OrgonLink');
   if (cfg.pre) {
@@ -440,17 +456,21 @@ async function send(sig, params, target = cfg.bond, onStage = () => {}) {
   }
   const feeLimit = Math.round(Number(String(cfg.fee).replace(',', '.')) * 1e6);
   onStage('Сборка транзакции…');
-  let tx;
-  if (cfg.build === 'node') {
-    const r = await nodePost('/wallet/triggersmartcontract', { owner_address: st.me, contract_address: target, function_selector: sig, parameter: abiEncode(params), fee_limit: feeLimit, call_value: 0, visible: true });
-    tx = r.transaction;
-    if (!tx) throw new Error(r.result && r.result.message ? hexToText(r.result.message) : 'Нода не собрала транзакцию');
-  } else {
+  let tx = null;
+  if (cfg.build === 'wallet') {
     const wp = cfg.wparam === 'typed' ? await walletParams(params) : abiEncode(params);
     const r = await viaWallet(addrs => st.ow.transactionBuilder.triggerSmartContract(addrs[0], sig, { feeLimit, callValue: 0, ownerAddress: addrs[1] }, wp), [target, st.me]);
     tx = r && (r.transaction || (r.raw_data ? r : null));
     if (!tx) throw new Error(r && r.result && r.result.message ? hexToText(r.result.message) : 'Кошелёк не собрал транзакцию');
+    if (await txProblem(tx, params, target)) { onStage('Кошелёк собрал транзакцию неверно — собираем через ноду…'); tx = null; }
   }
+  if (!tx) {
+    const r = await nodePost('/wallet/triggersmartcontract', { owner_address: st.me, contract_address: target, function_selector: sig, parameter: abiEncode(params), fee_limit: feeLimit, call_value: 0, visible: true });
+    tx = r.transaction;
+    if (!tx) throw new Error(r.result && r.result.message ? hexToText(r.result.message) : 'Нода не собрала транзакцию');
+  }
+  const bad = await txProblem(tx, params, target);
+  if (bad) throw new Error('Собранная транзакция не совпадает с введёнными данными (' + bad + '). Подпись отменена, ничего не отправлено.');
   onStage('Подтвердите транзакцию в OrgonLink…');
   const signed = await st.ow.trx.sign(tx);
   onStage('Отправка в сеть…');
@@ -739,7 +759,7 @@ $('#cSave').addEventListener('click', async () => {
     await addrToHex20($('#cBond').value);
     const net = $('#cNet').value, ai = $('#cAi').value.trim().replace(/\/+$/, '') || AI_URL;
     if (ai && !/^https:\/\//.test(ai)) throw new Error('Адрес помощника должен начинаться с https://');
-    cfg = { net, bond: $('#cBond').value.trim(), node: $('#cNode').value.trim() === NETS[net].node ? '' : $('#cNode').value.trim(), explorer: $('#cExp').value.trim() === NETS[net].explorer ? '' : $('#cExp').value.trim(), fee: $('#cFee').value.trim() || '15000', read: $('#cRead').value, build: $('#cBuild').value, fmt: $('#cFmt').value, waddr: $('#cWaddr').value, wparam: $('#cWparam').value, ai, v: 3, pre: $('#cPre').checked };
+    cfg = { net, bond: $('#cBond').value.trim(), node: $('#cNode').value.trim() === NETS[net].node ? '' : $('#cNode').value.trim(), explorer: $('#cExp').value.trim() === NETS[net].explorer ? '' : $('#cExp').value.trim(), fee: $('#cFee').value.trim() || '15000', read: $('#cRead').value, build: $('#cBuild').value, fmt: $('#cFmt').value, waddr: $('#cWaddr').value, wparam: $('#cWparam').value, ai, v: 4, pre: $('#cPre').checked };
     store.set('orgonBond.cfg', cfg); fillSettings(); $('#cMsg').textContent = 'Сохранено'; refresh();
   } catch (e) { $('#cMsg').textContent = e.message; }
 });
