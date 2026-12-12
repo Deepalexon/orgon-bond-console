@@ -71,6 +71,7 @@ async def main():
         b = await p.chromium.launch()
         ctx = await b.new_context()
         await ctx.route('https://quasargate.orgon.space/wallet/triggersmartcontract', on_node)
+        await ctx.route('https://quasargate.orgon.space/wallet/getchainparameters', lambda r: r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body='{"chainParameter":[{"key":"getMaxFeeLimit","value":15000000000}]}'))
         await ctx.add_init_script(MOCK)
 
         async def page(cfg=None):

@@ -52,6 +52,8 @@ async def main():
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+        # параметры сети: страница не ставит лимит комиссии выше предела сети
+        await pg.route('https://quasargate.orgon.space/wallet/getchainparameters', lambda r: r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body='{"chainParameter":[{"key":"getMaxFeeLimit","value":15000000000}]}'))
         await pg.add_init_script(MOCK)
         await pg.goto(path)
         await pg.wait_for_timeout(1500)

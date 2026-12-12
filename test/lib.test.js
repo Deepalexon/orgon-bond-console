@@ -9,7 +9,7 @@ const { ethers } = require('ethers');
 const html = fs.readFileSync(path.join(__dirname, '..', 'OrgonBond_console.html'), 'utf8');
 const libSrc = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const ctx = vm.createContext({ TextEncoder, TextDecoder, crypto: globalThis.crypto });
-vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits };', ctx);
+vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits, encodeTerms, termsProblem, bondSchedule, bondPrice, deployProblem, BOND_TEMPLATE };', ctx);
 const L = ctx.L;
 
 (async () => {
@@ -43,5 +43,44 @@ const L = ctx.L;
   assert.strictEqual(L.parseUnits('1 000,5', 6), 1000500000n);
   assert.strictEqual(L.formatUnits(1000500000n, 6), '1 000,5');
   assert.throws(() => L.toBytes32('x'.repeat(33)));
+
+  // ---- новый выпуск: встроенный код контракта ----
+  const T0 = L.BOND_TEMPLATE;
+  assert.strictEqual(require('crypto').createHash('sha256').update(Buffer.from(T0.init, 'hex')).digest('hex'), T0.sha256, 'SHA-256 встроенного кода');
+  assert.ok(T0.init.endsWith('64736f6c63430008120033'), 'код развёртывания целиком, метаданные solc 0.8.18 в конце');
+  assert.ok(T0.abi.some(e => e.type === 'Constructor' && e.inputs[0].type === 'tuple'), 'конструктор принимает Terms');
+  for (const sig of ['grantRole', 'placeDvP', 'settleDvP', 'redeemBatch', 'priceAt']) assert.ok(T0.abi.some(e => e.name === sig), 'в ABI есть ' + sig);
+  // ---- новый выпуск: аргумент конструктора (структура Terms) ----
+  // Эталон — аргументы реального развёртывания oN417Aw3UvTPH2ABBSweiSHaunYj1B2gV5 на Quasar.
+  const REF_ARGS = '0000000000000000000000000000000000000000000000000000000000000020' +
+    '0000000000000000000000000000000000000000000000000000000000000140' +
+    '0000000000000000000000000000000000000000000000000000000000000180' +
+    '000000000000000000000000b9ade5ff6c127c508e0d6a3d1380af0702f8cb11' +
+    '0000000000000000000000000000000000000000000000000000000005f5e100' +
+    '00000000000000000000000000000000000000000000000000000000000001f4' +
+    '0000000000000000000000000000000000000000000000000000000000000000' +
+    '000000000000000000000000000000000000000000000000000000000000016d' +
+    '000000000000000000000000000000000000000000000000000000000000001e' +
+    '0000000000000000000000000000000000000000000000000000000000000007' +
+    '00000000000000000000000000000000000000000000000000000000000003e8' +
+    '0000000000000000000000000000000000000000000000000000000000000010' +
+    '6f626c69676174696f6e20546f6b656e00000000000000000000000000000000' +
+    '0000000000000000000000000000000000000000000000000000000000000002' +
+    '4f54000000000000000000000000000000000000000000000000000000000000';
+  const ref = { name: 'obligation Token', symbol: 'OT', payHex: 'b9ade5ff6c127c508e0d6a3d1380af0702f8cb11', faceValue: 100000000n, rateBps: 500n, issueDate: 0n, termDays: 365n, placementDays: 30n, cutoffDays: 7n, maxSupply: 1000n };
+  assert.strictEqual(L.encodeTerms(ref), REF_ARGS, 'Terms как в развёртывании на Quasar');
+  const T = '(string,string,address,uint256,uint256,uint256,uint256,uint256,uint256,uint256)';
+  const cyr = Object.assign({}, ref, { name: 'Облигация XYZ 5% 12.2027', symbol: 'XYZDB27', issueDate: 1798761600n, maxSupply: 250000n });
+  assert.strictEqual(L.encodeTerms(cyr), coder.encode([T], [[cyr.name, cyr.symbol, '0x' + cyr.payHex, cyr.faceValue, cyr.rateBps, cyr.issueDate, cyr.termDays, cyr.placementDays, cyr.cutoffDays, cyr.maxSupply]]).slice(2), 'Terms против ethers');
+  assert.strictEqual(L.termsProblem(ref), '');
+  assert.match(L.termsProblem(Object.assign({}, ref, { placementDays: 365n })), /короче срока/);
+  assert.match(L.termsProblem(Object.assign({}, ref, { cutoffDays: 335n })), /после окончания размещения/);
+  assert.strictEqual(L.termsProblem(Object.assign({}, ref, { cutoffDays: 334n })), '');
+  assert.match(L.termsProblem(Object.assign({}, ref, { rateBps: 10000n })), /меньше 100%/);
+  assert.match(L.termsProblem(Object.assign({}, ref, { name: ' ' })), /название/);
+  const sch = L.bondSchedule(ref, 1000n);
+  assert.deepStrictEqual([sch.placementEnd, sch.cutoff, sch.maturity], [1000n + 30n * 86400n, 1000n + 358n * 86400n, 1000n + 365n * 86400n]);
+  assert.strictEqual(L.bondPrice(100000000n, 500n, sch.issue, sch.maturity, 0n), 95238095n); // 95,2381% номинала
+  assert.strictEqual(L.bondPrice(100000000n, 500n, sch.issue, sch.maturity, sch.maturity), 100000000n);
   console.log('Все тесты пройдены');
 })().catch(e => { console.error(e); process.exit(1); });
