@@ -1,12 +1,13 @@
 """Распознавание стандарта контракта на вкладке «Обзор».
 
 Нода Quasar подменена: отвечает как облигация версии 2 (supportsInterface + standard()),
-как облигация версии 1 (supportsInterface нет) или как токен oRC-200R другого профиля.
+как облигация версии 1 (supportsInterface нет), как токен oRC-200R другого профиля или как токен oRC-20.
 
 Проверяется:
   * версия 2 — строка «Стандарт: oRC-200R-DB/1», предупреждения нет;
   * версия 1 — «oRC-200R-DB · версия 0», предупреждения нет;
-  * другой профиль — предупреждение «другого профиля».
+  * другой профиль — предупреждение «другого профиля»;
+  * токен oRC-20 — предупреждение «токен oRC-20, а не облигация».
 
 Запуск: python3 test/e2e_standard.py (нужны Python 3 и Playwright с Chromium).
 """
@@ -20,7 +21,8 @@ open(PAGE, 'w', encoding='utf-8').write(SRC)
 
 BOND = 'oN417Aw3UvTPH2ABBSweiSHaunYj1B2gV5'
 PAYHEX = 'b9ade5ff6c127c508e0d6a3d1380af0702f8cb11'
-IID = {'01ffc9a7': 'erc165', '2a2e6d37': 'core', 'b4322d52': 'db'}
+IID = {'01ffc9a7': 'erc165', '36372b07': 'orc20', '2a2e6d37': 'core', 'b4322d52': 'db'}
+SUPPORTS = {'v2': ('erc165', 'orc20', 'core', 'db'), 'eq': ('erc165', 'orc20', 'core'), 'orc20': ('erc165', 'orc20')}
 MODE = {'m': 'v2'}
 
 
@@ -52,9 +54,11 @@ def answer(body):
         if m == 'v1':
             return REVERT
         kind = IID.get(par[:8])
-        return OK(w(1 if kind in (('erc165', 'core', 'db') if m == 'v2' else ('erc165', 'core')) else 0))
+        return OK(w(1 if kind in SUPPORTS[m] else 0))
     if sel == 'standard()':
-        return REVERT if m == 'v1' else OK(s('oRC-200R-DB/1' if m == 'v2' else 'oRC-200R-EQ/1'))
+        return REVERT if m == 'v1' else OK(s({'v2': 'oRC-200R-DB/1', 'eq': 'oRC-200R-EQ/1', 'orc20': 'oRC-20'}[m]))
+    if m == 'orc20' and sel not in ('name()', 'symbol()', 'totalSupply()', 'paused()'):
+        return REVERT
     if m == 'eq' and sel in DB_ONLY:
         return REVERT
     if sel in ('name()', 'symbol()', 'isin()', 'FACE_CURRENCY()'):
@@ -98,7 +102,7 @@ async def main():
         ctx = await b.new_context()
         await ctx.route('https://quasargate.orgon.space/wallet/*', on_node)
         out = {}
-        for m in ('v2', 'v1', 'eq'):
+        for m in ('v2', 'v1', 'eq', 'orc20'):
             MODE['m'] = m
             out[m] = await overview(ctx)
         await b.close()
@@ -108,6 +112,8 @@ async def main():
     assert 'oRC-200R-DB · версия 0' in params and not note.strip() and not errs, ('v1', params, note, errs)
     params, note, errs = out['eq']
     assert 'другого профиля' in note and not errs, ('eq', note, errs)
-    print('Выполнено: стандарт распознаётся — v2:', 'oRC-200R-DB/1', '· v1: версия 0 · другой профиль: предупреждение')
+    params, note, errs = out['orc20']
+    assert 'токен oRC-20, а не облигация' in note and not errs, ('orc20', note, errs)
+    print('Выполнено: стандарт распознаётся — v2:', 'oRC-200R-DB/1', '· v1: версия 0 · другой профиль и oRC-20: предупреждение')
 
 asyncio.run(main())

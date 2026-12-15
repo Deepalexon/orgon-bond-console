@@ -9,7 +9,7 @@ const { ethers } = require('ethers');
 const html = fs.readFileSync(path.join(__dirname, '..', 'OrgonBond_console.html'), 'utf8');
 const libSrc = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const ctx = vm.createContext({ TextEncoder, TextDecoder, crypto: globalThis.crypto });
-vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits, encodeTerms, termsProblem, bondSchedule, bondPrice, deployProblem, BOND_TEMPLATE };', ctx);
+vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits, encodeTerms, termsProblem, encodeTokenArgs, tokenProblem, TOKEN_TEMPLATE, bondSchedule, bondPrice, deployProblem, BOND_TEMPLATE };', ctx);
 const L = ctx.L;
 
 (async () => {
@@ -85,5 +85,25 @@ const L = ctx.L;
   assert.deepStrictEqual([sch.placementEnd, sch.cutoff, sch.maturity], [1000n + 30n * 86400n, 1000n + 358n * 86400n, 1000n + 365n * 86400n]);
   assert.strictEqual(L.bondPrice(100000000n, 500n, sch.issue, sch.maturity, 0n), 95238095n); // 95,2381% номинала
   assert.strictEqual(L.bondPrice(100000000n, 500n, sch.issue, sch.maturity, sch.maturity), 100000000n);
+  // ---- новый выпуск: токен oRC-20 ----
+  const TK = L.TOKEN_TEMPLATE;
+  assert.strictEqual(require('crypto').createHash('sha256').update(Buffer.from(TK.init, 'hex')).digest('hex'), TK.sha256, 'SHA-256 кода токена');
+  assert.ok(TK.init.endsWith('64736f6c63430008120033') && TK.init.includes('a26474726f6e5822'), 'код токена собран tron-solc 0.8.18');
+  assert.strictEqual(TK.standard, 'oRC-20');
+  for (const sig of ['transfer', 'approve', 'transferFrom', 'mint', 'burn', 'burnFrom', 'pause', 'unpause', 'finishMinting', 'supportsInterface', 'standard', 'transferOwnership', 'renounceOwnership'])
+    assert.ok(TK.abi.some(e => e.name === sig && e.type === 'Function'), 'в ABI токена есть ' + sig);
+  const ctor = TK.abi.find(e => e.type === 'Constructor');
+  assert.deepStrictEqual(Array.from(ctor.inputs, i => i.type), ['string', 'string', 'uint8', 'uint256', 'uint256', 'bool', 'bool', 'bool'], 'конструктор токена');
+  const tk = { name: 'Токен XYZ', symbol: 'XYZ', decimals: 6, supply: 1000000000000n, cap: 5000000000000n, mint: true, burn: false, pause: true };
+  const TT = ['string', 'string', 'uint8', 'uint256', 'uint256', 'bool', 'bool', 'bool'];
+  assert.strictEqual(L.encodeTokenArgs(tk), coder.encode(TT, [tk.name, tk.symbol, 6, tk.supply, tk.cap, true, false, true]).slice(2), 'аргументы токена против ethers');
+  assert.strictEqual(L.encodeTokenArgs(Object.assign({}, tk, { mint: false })), coder.encode(TT, [tk.name, tk.symbol, 6, tk.supply, 0n, false, false, true]).slice(2), 'без довыпуска cap = 0');
+  assert.strictEqual(L.tokenProblem(tk), '');
+  assert.match(L.tokenProblem(Object.assign({}, tk, { cap: 1n })), /меньше начального/);
+  assert.match(L.tokenProblem(Object.assign({}, tk, { cap: 0n })), /максимальный объём/);
+  assert.strictEqual(L.tokenProblem(Object.assign({}, tk, { supply: 0n })), '', 'с довыпуском начальный объём может быть 0');
+  assert.match(L.tokenProblem(Object.assign({}, tk, { mint: false, supply: 0n })), /больше нуля/);
+  assert.match(L.tokenProblem(Object.assign({}, tk, { decimals: 19 })), /от 0 до 18/);
+  assert.match(L.tokenProblem(Object.assign({}, tk, { symbol: '' })), /тикер/);
   console.log('Все тесты пройдены');
 })().catch(e => { console.error(e); process.exit(1); });
