@@ -50,6 +50,9 @@ const L = ctx.L;
   assert.ok(T0.init.endsWith('64736f6c63430008120033'), 'код развёртывания целиком, метаданные solc 0.8.18 в конце');
   assert.ok(T0.abi.some(e => e.type === 'Constructor' && e.inputs[0].type === 'tuple'), 'конструктор принимает Terms');
   for (const sig of ['grantRole', 'placeDvP', 'settleDvP', 'redeemBatch', 'priceAt']) assert.ok(T0.abi.some(e => e.name === sig), 'в ABI есть ' + sig);
+  assert.strictEqual(T0.standard, 'oRC-200R-DB/1', 'версия 2: профиль oRC-200R-DB/1');
+  for (const sig of ['supportsInterface', 'standard']) assert.ok(T0.abi.some(e => e.name === sig), 'версия 2: в ABI есть ' + sig);
+  assert.strictEqual(T0.abi.length, 90, 'ABI версии 2: 88 записей версии 1 + 2 новые функции');
   // ---- новый выпуск: аргумент конструктора (структура Terms) ----
   // Эталон — аргументы реального развёртывания oN417Aw3UvTPH2ABBSweiSHaunYj1B2gV5 на Quasar.
   const REF_ARGS = '0000000000000000000000000000000000000000000000000000000000000020' +
