@@ -9,7 +9,7 @@ const { ethers } = require('ethers');
 const html = fs.readFileSync(path.join(__dirname, '..', 'OrgonBond_console.html'), 'utf8');
 const libSrc = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const ctx = vm.createContext({ TextEncoder, TextDecoder, crypto: globalThis.crypto });
-vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits, encodeTerms, termsProblem, encodeTokenArgs, tokenProblem, TOKEN_TEMPLATE, COUPON_TEMPLATE, encodeCouponTerms, couponTermsProblem, couponSchedule, bondSchedule, bondPrice, deployProblem, BOND_TEMPLATE };', ctx);
+vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits, encodeTerms, termsProblem, encodeTokenArgs, tokenProblem, TOKEN_TEMPLATE, COUPON_TEMPLATE, encodeCouponTerms, couponTermsProblem, couponSchedule, SHARE_TEMPLATE, encodeShareTerms, shareTermsProblem, bondSchedule, bondPrice, deployProblem, BOND_TEMPLATE };', ctx);
 const L = ctx.L;
 
 (async () => {
@@ -132,5 +132,16 @@ const L = ctx.L;
   assert.strictEqual(cs.dates.length, 4);
   assert.strictEqual(cs.maturity, 1800000000n + 4n * 15768000n);
   assert.strictEqual(cs.cutoff, cs.maturity - 7n * 86400n);
+  // ---- новый выпуск: акция ----
+  const SH = L.SHARE_TEMPLATE;
+  assert.strictEqual(sha(SH.init), SH.sha256, 'SHA-256 кода акции');
+  assert.strictEqual(SH.standard, 'oRC-200R-EQ/1');
+  for (const f of ['declareDividend', 'fundDividend', 'claimDividend', 'payDividendBatch', 'balanceOfAt', 'dividendInfo', 'accountAt', 'cancelTreasuryShares'])
+    assert.ok(SH.abi.some(e => e.name === f && e.type === 'Function'), 'в ABI акции есть ' + f);
+  const sht = { name: 'XYZ JSC', symbol: 'XYZ', payHex: 'b9ade5ff6c127c508e0d6a3d1380af0702f8cb11', maxSupply: 1000000n };
+  assert.strictEqual(L.encodeShareTerms(sht), coder.encode(['(string,string,address,uint256)'], [[sht.name, sht.symbol, '0x' + sht.payHex, sht.maxSupply]]).slice(2), 'Terms акции против ethers');
+  assert.strictEqual(L.shareTermsProblem(sht), '');
+  assert.match(L.shareTermsProblem(Object.assign({}, sht, { maxSupply: 0n })), /больше нуля/);
+  assert.match(L.shareTermsProblem(Object.assign({}, sht, { symbol: ' ' })), /тикер/);
   console.log('Все тесты пройдены');
 })().catch(e => { console.error(e); process.exit(1); });

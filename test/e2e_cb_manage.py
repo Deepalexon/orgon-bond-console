@@ -240,6 +240,7 @@ async def main():
         await pg.click('#cSave')
         await wait(pg, "document.querySelector('#params').textContent.includes('oRC-200R-DB/1')", 'обзор дисконтной')
         assert not await pg.locator('#cbCard').is_visible()
+        assert not await pg.locator('#fNextRow').is_visible(), 'строка «к ближайшему купону» скрыта'
         assert 'Доходность' in await pg.locator('#params').inner_text()
         assert 'Обеспечение погашения' in await pg.locator('#fundTitle').inner_text()
         await pg.click('.tab[data-t=registrar]')

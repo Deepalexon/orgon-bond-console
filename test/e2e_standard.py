@@ -6,8 +6,8 @@
 Проверяется:
   * версия 2 — строка «Стандарт: oRC-200R-DB/1», предупреждения нет;
   * версия 1 — «oRC-200R-DB · версия 0», предупреждения нет;
-  * другой профиль — предупреждение «другого профиля»;
-  * токен oRC-20 — предупреждение «токен oRC-20, а не облигация»;
+  * неизвестный профиль — предупреждение «неизвестного консоли профиля»;
+  * токен oRC-20 — предупреждение «токен oRC-20, а не ценная бумага»;
   * купонная облигация — «oRC-200R-CB/1», без предупреждения.
 
 Запуск: python3 test/e2e_standard.py (нужны Python 3 и Playwright с Chromium).
@@ -114,9 +114,9 @@ async def main():
     params, note, errs = out['v1']
     assert 'oRC-200R-DB · версия 0' in params and not note.strip() and not errs, ('v1', params, note, errs)
     params, note, errs = out['eq']
-    assert 'другого профиля' in note and not errs, ('eq', note, errs)
+    assert 'неизвестного консоли профиля' in note and not errs, ('eq', note, errs)
     params, note, errs = out['orc20']
-    assert 'токен oRC-20, а не облигация' in note and not errs, ('orc20', note, errs)
+    assert 'токен oRC-20, а не ценная бумага' in note and not errs, ('orc20', note, errs)
     params, note, errs = out['cb']
     assert 'oRC-200R-CB/1' in params and not note.strip() and not errs, ('cb', params, note, errs)
     print('Выполнено: стандарт распознаётся — v2:', 'oRC-200R-DB/1', '· v1: версия 0 · CB: oRC-200R-CB/1 · другой профиль и oRC-20: предупреждение')
