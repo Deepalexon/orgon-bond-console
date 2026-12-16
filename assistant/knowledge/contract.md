@@ -1,4 +1,4 @@
-# Справочник по контракту OrgonDiscountBond
+# Справочник по контрактам OrgonDiscountBond и OrgonCouponBond
 
 Дисконтная (бескупонная) облигация в сети Orgon (TVM, форк Tron). 1 токен = 1 облигация, `decimals = 0`.
 Цена: `P(t) = N / (1 + r · D / 365)`, где N — номинал, r — ставка (`rateBps / 10000`), D — дней до погашения. База Actual/365, простая ставка.
@@ -87,3 +87,20 @@
 | TRC20: transferFrom reverted / TRC20: transferFrom not received | Не удалось списать стейблкоин: нет разрешения (`approve`) или баланса |
 | TRC20: transfer reverted / TRC20: transfer not received | Не удалось выплатить стейблкоин |
 | TRC20: self transfer | Плательщик и получатель стейблкоина совпадают |
+
+## Купонная облигация OrgonCouponBond (oRC-200R-CB/1)
+
+Тот же набор ролей, белый список, аресты, размещение и расчёты KASE. Отличия:
+- Параметры: `couponRateBps` (ставка, фиксированная), `couponsPerYear` (1, 2, 4, 12), `couponCount`, `couponPeriod` = 365 дней / `couponsPerYear`, `couponAmount` = номинал × ставка / `couponsPerYear` (округление вниз). Дата купона k — `issueDate + k · couponPeriod`; последний купон — в дату погашения.
+- НКД: доля купона текущего периода, линейно по секундам (`accruedInterest()`, `accruedInterestAt(t)`). `currentPrice()` = номинал + НКД; по этой цене работает `subscribe`, а `placeDvP` не принимает оплату выше неё.
+- Купон получает тот, кто держит облигации в момент даты купона; торги перед купонами не останавливаются. Продавший после даты купона всё равно получает этот купон.
+- `couponsDue(address)` — начислено и не выплачено адресу; `couponLiability()` — всем; `totalLiability()` = номинал в обращении + начисленные купоны.
+- Резерв общий для купонов и номинала: `fundRedemption(amount)` после `approve`. `claimCoupons()` — держатель получает свои купоны; `payCoupons(address[])` — регистратор пакетом (пропускает арестованных и адреса без начислений); `payCouponsFrozenTo(holder, payee, reason)` — по решению для арестованного. `creditorsCount()` / `creditorAt(i)` — адреса с невыплаченными купонами, в том числе продавшие облигации.
+- Погашение (`redeem`, `redeemBatch`, `redeemFrozenTo`) выплачивает номинал вместе со всеми невыплаченными купонами. Пауза не блокирует купоны и погашение. `withdrawExcess` выводит только сверх `totalLiability()`.
+
+| Сообщение | Причина |
+| --- | --- |
+| Bond: no coupons due | Начисленных купонов нет (купон ещё не наступил или уже выплачен) |
+| Bond: coupon not funded | В резерве не хватает стейблкоина на выплату купонов |
+| Bond: price above par plus accrued | Оплата при размещении выше номинала + НКД |
+| Bond: no such coupon | Номер купона вне 1..couponCount |

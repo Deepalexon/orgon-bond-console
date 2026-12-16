@@ -7,7 +7,7 @@
   * ошибки параметров (размещение длиннее купонного периода) не доходят до сборки;
   * предпросмотр: купон, календарь, срок, цена «номинал + НКД», оценка комиссии;
   * развёртывание: в транзакцию уходит эталонный код OrgonCouponBond + закодированная структура Terms;
-    выпуск попадает в «Мои выпуски» как купонная облигация без кнопки «Открыть»;
+    выпуск попадает в «Мои выпуски» как купонная облигация, с кнопкой «Открыть»;
   * подменённый эталон кода не доходит до развёртывания.
 
 Запуск: python3 test/e2e_new_coupon.py (нужны Python 3 и Playwright с Chromium).
@@ -177,11 +177,12 @@ async def main():
         assert d['bytecode'] == INIT + args, 'в транзакцию ушёл не эталонный код купонной облигации с параметрами'
         assert d['name'] == 'OrgonCouponBond' and d['fee_limit'] == 1000000000, d
         assert any(e.get('name') == 'claimCoupons' for e in json.loads(d['abi']))
-        assert not await pg.locator('#nbDeployOut [data-open]').count(), 'у купонной облигации пока нет «Открыть»'
+        assert await pg.locator('#nbDeployOut [data-open]').count() == 1, 'у купонной облигации есть «Открыть выпуск в консоли»'
         issues = norm(await pg.locator('#nbIssues').inner_text())
         assert 'XYZCB29' in issues and 'купонная облигация' in issues, issues
         rec = await pg.evaluate('JSON.parse(localStorage.getItem("orgonBond.issues"))[0]')
         assert rec['kind'] == 'coupon', rec
+        assert await pg.locator('#nbIssues [data-open]').count() == 1, 'в «Моих выпусках» есть «Открыть»'
 
         # 5. ежемесячный купон: календарь сворачивается
         await pg.select_option('#cbFreq', '12')

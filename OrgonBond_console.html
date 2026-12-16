@@ -94,12 +94,13 @@ h2{font-size:19px;margin:6px 0 12px}
       </div>
     </div>
     <div class="card">
-      <div class="row"><h2>Обеспечение погашения</h2><span class="flag" id="fundFlag">—</span></div>
+      <div class="row"><h2 id="fundTitle">Обеспечение погашения</h2><span class="flag" id="fundFlag">—</span></div>
       <div class="bar" id="fundBar"><span style="width:0"></span></div>
       <div class="kv" style="grid-template-columns:1fr">
-        <div><dt>Обязательства по номиналу</dt><dd id="fLiab">—</dd></div>
+        <div><dt id="fLiabT">Обязательства по номиналу</dt><dd id="fLiab">—</dd></div>
         <div><dt>Внесено на контракт</dt><dd id="fRes">—</dd></div>
-        <div><dt>Не хватает</dt><dd id="fGap">—</dd></div>
+        <div><dt id="fGapT">Не хватает</dt><dd id="fGap">—</dd></div>
+        <div id="fNextRow" hidden><dt>Нужно к ближайшему купону</dt><dd id="fNext">—</dd></div>
       </div>
       <div class="row" style="margin-top:12px"><span class="sub" id="lastUpd">—</span><button class="btn ghost sm" id="refreshBtn">Обновить</button></div>
     </div>
@@ -107,6 +108,11 @@ h2{font-size:19px;margin:6px 0 12px}
   <div class="card" style="margin-bottom:16px">
     <h2>Параметры выпуска</h2>
     <dl class="kv" id="params" style="margin:0"></dl>
+  </div>
+  <div class="card" id="cbCard" style="margin-bottom:16px" hidden>
+    <div class="row"><h2>Купоны</h2><span class="sub" id="cbInfo"></span></div>
+    <p class="sub">Купон получает тот, кто держит облигации в момент даты купона. Сумма на выпуск для будущих купонов — по текущему числу облигаций в обращении.</p>
+    <div class="scroll" style="max-height:360px;overflow-y:auto"><table><thead><tr><th>№</th><th>Дата</th><th class="n">На облигацию</th><th class="n">На выпуск</th><th>Статус</th></tr></thead><tbody id="cbBody"></tbody></table></div>
   </div>
   <div class="card">
     <div class="row"><h2>Мой кошелёк</h2><span class="sub mono" id="meAddr">не подключён</span></div>
@@ -117,6 +123,7 @@ h2{font-size:19px;margin:6px 0 12px}
 <style>
 .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
 @media(max-width:420px){.grid2{grid-template-columns:1fr}}
+.fn[hidden]{display:none!important}
 .fn{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .fn h3{font-size:15px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .fn h3 code{font-size:12px;color:var(--mut);font-weight:400}
@@ -143,9 +150,9 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
   .scroll{overflow-x:auto}
   </style>
   <div class="card" style="margin-top:16px">
-    <div class="row"><h2>Реестр держателей</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="regLoad">Загрузить реестр</button><button class="btn ghost sm" id="regToBatch">Подставить всех в погашение пакетом</button></div></div>
+    <div class="row"><h2>Реестр держателей</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="regLoad">Загрузить реестр</button><button class="btn ghost sm" id="regToBatch">Подставить всех в погашение пакетом</button><button class="btn ghost sm" id="regToCoupons" hidden>Подставить в выплату купонов</button></div></div>
     <p class="sub" id="regInfo">Реестр читается из контракта: holdersCount() и holderAt().</p>
-    <div class="scroll"><table><thead><tr><th>#</th><th>Адрес</th><th class="n">Облигаций</th><th>Допуск</th><th>Арест</th></tr></thead><tbody id="regBody"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Адрес</th><th class="n">Облигаций</th><th class="n" id="regDueTh" hidden>Начислено купонов</th><th>Допуск</th><th>Арест</th></tr></thead><tbody id="regBody"></tbody></table></div>
   </div>
 </section>
 <section id="v-kase" data-view hidden><p class="gtitle">Расчёты по сделкам KASE. Поставка против платежа (DvP) списывает стейблкоин у покупателя и передаёт облигации атомарно — покупатель заранее разрешает списание стейблкоина на адрес контракта облигации.</p><div class="grid2" data-group="kase"></div></section>
@@ -720,8 +727,11 @@ const CANT = ['можно переводить', 'обращение на пау
 const A = (n, t, ph) => ({ n, t, ph });
 const F = [
   { g: 'investor', t: 'Разрешить списание стейблкоина', sig: 'approve(address,uint256)', target: 'pay', a: [A('Сумма', 'pay', 'например 10000')], fixedSpender: true, d: 'Разрешает контракту облигации списывать ваш стейблкоин: нужно перед покупкой, DvP-расчётом или внесением средств на погашение.' },
-  { g: 'investor', t: 'Купить облигации', sig: 'subscribe(uint256)', a: [A('Количество облигаций', 'bonds')], d: 'Прямая покупка по текущей расчётной цене, если эмитент её разрешил. Стейблкоин уходит на счёт эмитента.' },
-  { g: 'investor', t: 'Погасить мои облигации', sig: 'redeem()', a: [], d: 'После даты погашения: все ваши облигации сжигаются, вы получаете номинал. Пауза не блокирует погашение.' },
+  { g: 'investor', t: 'Купить облигации', sig: 'subscribe(uint256)', a: [A('Количество облигаций', 'bonds')], d: 'Прямая покупка по текущей расчётной цене, если эмитент её разрешил. Стейблкоин уходит на счёт эмитента.',
+    dcb: 'Прямая покупка по номиналу плюс НКД на момент покупки, если эмитент её разрешил. Стейблкоин уходит на счёт эмитента.' },
+  { g: 'investor', p: 'cb', t: 'Получить мои купоны', sig: 'claimCoupons()', a: [], d: 'Выплачивает все начисленные вам купоны (сумма — на «Обзоре», «Начислено купонов»). Купон начисляется тому, кто держал облигации в дату купона. Пауза не блокирует выплату.' },
+  { g: 'investor', t: 'Погасить мои облигации', sig: 'redeem()', a: [], d: 'После даты погашения: все ваши облигации сжигаются, вы получаете номинал. Пауза не блокирует погашение.',
+    dcb: 'После даты погашения: облигации сжигаются, вы получаете номинал вместе со всеми невыплаченными купонами. Пауза не блокирует погашение.' },
   { g: 'investor', t: 'Перевести облигации', sig: 'transfer(address,uint256)', a: [A('Получатель', 'addr'), A('Количество', 'bonds')], d: 'Работает, только если разрешены свободные переводы; оба адреса в белом списке и не арестованы.' },
   { g: 'investor', t: 'Разрешить перевод облигаций', sig: 'approve(address,uint256)', a: [A('Кому', 'addr'), A('Количество', 'bonds')], d: 'Даёт другому адресу право перевести ваши облигации через transferFrom.' },
   { g: 'investor', t: 'Перевести по разрешению', sig: 'transferFrom(address,address,uint256)', a: [A('От кого', 'addr'), A('Кому', 'addr'), A('Количество', 'bonds')], d: 'Перевод облигаций в пределах выданного вам разрешения.' },
@@ -730,16 +740,23 @@ const F = [
   { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Арест / снятие ареста', sig: 'setFrozen(address,bool)', a: [A('Адрес', 'addr'), A('Статус', 'bool', 'Арестовать|Снять арест')], d: 'Арестованный адрес не может переводить и погашать облигации сам.' },
   { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Зачислить при размещении', sig: 'placeTo(address,uint256)', a: [A('Инвестор', 'addr'), A('Количество облигаций', 'bonds')], d: 'Зачисление облигаций после расчётов вне сети (например, фиат через клиринг KASE). Только в период размещения.' },
   { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Принудительный перевод', sig: 'forcedTransfer(address,address,uint256,bytes32)', a: [A('От кого', 'addr'), A('Кому', 'addr'), A('Количество', 'bonds'), A('Основание — номер решения (до 32 байт)', 'b32')], d: 'Наследство, решение суда, исправление ошибки, утеря ключей. Получатель должен быть в белом списке.' },
-  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Погасить пакетом', sig: 'redeemBatch(address[])', id: 'redeemBatch', a: [A('Адреса держателей', 'addrs')], d: 'Выплата номинала держателям из списка; арестованные пропускаются. Только после даты погашения и при достаточном обеспечении.' },
-  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Погасить арестованный пакет', sig: 'redeemFrozenTo(address,address,bytes32)', a: [A('Держатель (арестован)', 'addr'), A('Получатель выплаты', 'addr'), A('Основание', 'b32')], d: 'Погашение по решению суда или ЦД с выплатой на указанный адрес.' },
+  { g: 'registrar', p: 'cb', role: 'REGISTRAR_ROLE', t: 'Выплатить купоны пакетом', sig: 'payCoupons(address[])', id: 'payCoupons', a: [A('Адреса получателей', 'addrs')], d: 'Выплата начисленных купонов адресам из списка; адреса без начислений и арестованные пропускаются. Список удобно подставить из реестра ниже: туда входят и продавшие облигации после даты купона.' },
+  { g: 'registrar', p: 'cb', role: 'REGISTRAR_ROLE', t: 'Выплатить купоны арестованного', sig: 'payCouponsFrozenTo(address,address,bytes32)', a: [A('Держатель (арестован)', 'addr'), A('Получатель выплаты', 'addr'), A('Основание', 'b32')], d: 'Выплата начисленных купонов арестованного адреса по решению суда или ЦД на указанный адрес.' },
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Погасить пакетом', sig: 'redeemBatch(address[])', id: 'redeemBatch', a: [A('Адреса держателей', 'addrs')], d: 'Выплата номинала держателям из списка; арестованные пропускаются. Только после даты погашения и при достаточном обеспечении.',
+    dcb: 'Выплата номинала и невыплаченных купонов держателям из списка; арестованные пропускаются. Только после даты погашения и при достаточном резерве.' },
+  { g: 'registrar', role: 'REGISTRAR_ROLE', t: 'Погасить арестованный пакет', sig: 'redeemFrozenTo(address,address,bytes32)', a: [A('Держатель (арестован)', 'addr'), A('Получатель выплаты', 'addr'), A('Основание', 'b32')], d: 'Погашение по решению суда или ЦД с выплатой на указанный адрес.',
+    dcb: 'Погашение по решению суда или ЦД: номинал и невыплаченные купоны — на указанный адрес.' },
 
-  { g: 'kase', role: 'SETTLEMENT_ROLE', t: 'Размещение на аукционе (DvP)', sig: 'placeDvP(address,uint256,uint256)', a: [A('Инвестор', 'addr'), A('Количество облигаций', 'bonds'), A('Оплата итого (цена отсечения × количество)', 'pay')], d: 'Атомарно списывает оплату у инвестора на казначейство и зачисляет облигации. Оплата не выше номинала.' },
+  { g: 'kase', role: 'SETTLEMENT_ROLE', t: 'Размещение на аукционе (DvP)', sig: 'placeDvP(address,uint256,uint256)', a: [A('Инвестор', 'addr'), A('Количество облигаций', 'bonds'), A('Оплата итого (цена отсечения × количество)', 'pay')], d: 'Атомарно списывает оплату у инвестора на казначейство и зачисляет облигации. Оплата не выше номинала.',
+    dcb: 'Атомарно списывает оплату у инвестора на казначейство и зачисляет облигации. Оплата не выше номинала плюс НКД на момент расчёта.' },
   { g: 'kase', role: 'SETTLEMENT_ROLE', t: 'Расчёт сделки (DvP)', sig: 'settleDvP(address,address,uint256,uint256,bytes32)', a: [A('Продавец', 'addr'), A('Покупатель', 'addr'), A('Количество облигаций', 'bonds'), A('Оплата итого', 'pay'), A('Номер сделки KASE', 'b32')], d: 'Облигации продавец → покупатель, стейблкоин покупатель → продавец, в одной транзакции.' },
   { g: 'kase', role: 'SETTLEMENT_ROLE', t: 'Расчёт сделки без оплаты в сети (FOP)', sig: 'settleFOP(address,address,uint256,bytes32)', a: [A('Продавец', 'addr'), A('Покупатель', 'addr'), A('Количество облигаций', 'bonds'), A('Номер сделки KASE', 'b32')], d: 'Перевод облигаций по сделке, оплата которой прошла через клиринг KASE.' },
 
-  { g: 'issuer', t: 'Разрешить списание стейблкоина', sig: 'approve(address,uint256)', target: 'pay', a: [A('Сумма', 'pay')], fixedSpender: true, d: 'Шаг перед внесением средств на погашение.' },
-  { g: 'issuer', t: 'Внести средства на погашение', sig: 'fundRedemption(uint256)', id: 'fund', a: [A('Сумма', 'pay')], d: 'Переводит стейблкоин на контракт под погашение. Нехватка видна на вкладке «Обзор».' },
-  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Вывести излишек', sig: 'withdrawExcess(address)', a: [A('Куда', 'addr')], d: 'Выводит только сумму сверх обязательств по непогашенным облигациям.' },
+  { g: 'issuer', t: 'Разрешить списание стейблкоина', sig: 'approve(address,uint256)', target: 'pay', a: [A('Сумма', 'pay')], fixedSpender: true, d: 'Шаг перед внесением средств на погашение.', dcb: 'Шаг перед внесением средств на купоны и погашение.' },
+  { g: 'issuer', t: 'Внести средства на погашение', sig: 'fundRedemption(uint256)', id: 'fund', a: [A('Сумма', 'pay')], d: 'Переводит стейблкоин на контракт под погашение. Нехватка видна на вкладке «Обзор».',
+    tcb: 'Внести средства на купоны и погашение', dcb: 'Переводит стейблкоин в резерв контракта — общий для купонов и номинала. Сколько нужно к ближайшему купону, видно на «Обзоре»; поле заполняется этой суммой.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Вывести излишек', sig: 'withdrawExcess(address)', a: [A('Куда', 'addr')], d: 'Выводит только сумму сверх обязательств по непогашенным облигациям.',
+    dcb: 'Выводит только сумму сверх номинала обращающихся облигаций и начисленных невыплаченных купонов.' },
   { g: 'issuer', role: 'ADMIN_ROLE', t: 'Аннулировать выкупленные облигации', sig: 'cancelTreasuryBonds(uint256)', a: [A('Количество', 'bonds')], d: 'Сжигает облигации, лежащие на счёте казначейства.' },
   { g: 'issuer', role: 'ADMIN_ROLE', t: 'Задать ISIN', sig: 'setIsin(string)', a: [A('ISIN, 12 символов', 'str', 'KZ…')], d: 'Задаётся один раз, после регистрации выпуска в ЦД.' },
   { g: 'issuer', role: 'ADMIN_ROLE', t: 'Счёт казначейства', sig: 'setTreasury(address)', a: [A('Новый адрес', 'addr')], d: 'Куда поступает оплата при размещении.' },
@@ -753,8 +770,10 @@ const F = [
 ];
 const Q = [
   { t: 'Проверка перевода', sig: 'canTransfer(address,address,uint256)', out: 'uint8', a: [A('От кого', 'addr'), A('Кому', 'addr'), A('Количество', 'bonds')], fmt: v => CANT[Number(v)] || ('код ' + v), d: 'Пройдёт ли перевод — до отправки транзакции.' },
-  { t: 'Цена на дату', sig: 'priceAt(uint256)', out: 'uint256', a: [A('Дата и время (пусто — сейчас)', 'ts')], fmt: v => pay(v) + ' · ' + (Number(v * 1000000n / st.i.face) / 10000).toLocaleString('ru-RU') + '% номинала', d: 'Расчётная цена одной облигации по формуле контракта.' },
-  { t: 'Доходность при цене', sig: 'yieldBps(uint256,uint256)', out: 'uint256', a: [A('Цена одной облигации', 'pay'), A('Дата покупки (пусто — сейчас)', 'ts')], fmt: v => (Number(v) / 100).toLocaleString('ru-RU') + '% годовых', d: 'Простая ставка, Actual/365.' },
+  { p: 'cb', t: 'НКД на дату', sig: 'accruedInterestAt(uint256)', out: 'uint256', a: [A('Дата и время (пусто — сейчас)', 'ts')], fmt: v => pay(v) + ' на облигацию · цена размещения ' + pay(st.i.face + v), d: 'Накопленный купонный доход одной облигации по формуле контракта.' },
+  { p: 'cb', t: 'Начислено купонов адресу', sig: 'couponsDue(address)', out: 'uint256', a: [A('Адрес', 'addr')], fmt: v => pay(v) + ' начислено и не выплачено', d: 'Купоны всех наступивших дат по балансу адреса на каждую дату, за вычетом выплаченного.' },
+  { p: 'db', t: 'Цена на дату', sig: 'priceAt(uint256)', out: 'uint256', a: [A('Дата и время (пусто — сейчас)', 'ts')], fmt: v => pay(v) + ' · ' + (Number(v * 1000000n / st.i.face) / 10000).toLocaleString('ru-RU') + '% номинала', d: 'Расчётная цена одной облигации по формуле контракта.' },
+  { p: 'db', t: 'Доходность при цене', sig: 'yieldBps(uint256,uint256)', out: 'uint256', a: [A('Цена одной облигации', 'pay'), A('Дата покупки (пусто — сейчас)', 'ts')], fmt: v => (Number(v) / 100).toLocaleString('ru-RU') + '% годовых', d: 'Простая ставка, Actual/365.' },
   { t: 'Проверить адрес', custom: 'addr', a: [A('Адрес', 'addr')], d: 'Баланс облигаций, допуск и арест.' },
   { t: 'Проверить роль', sig: 'hasRole(bytes32,address)', out: 'bool', a: [A('Роль', 'role'), A('Адрес', 'addr')], fmt: v => v ? 'роль есть' : 'роли нет', d: '' },
 ];
@@ -790,11 +809,28 @@ function renderForms() {
   F.forEach((f, i) => {
     const box = document.querySelector(`[data-group="${f.g}"]`);
     const role = f.role ? `<span class="chip" data-role="${f.role}">${esc(roleName(f.role))}</span>` : '';
-    box.insertAdjacentHTML('beforeend', `<form class="fn" data-f="${i}"${f.id ? ` id="f-${f.id}"` : ''}><h3><span>${esc(f.t)}</span>${role}</h3><h3><code>${esc(f.sig)}</code></h3><p>${esc(f.d)}</p>${f.a.map(inputHtml).join('')}<button class="btn" type="submit">${f.a.length || f.sig.endsWith('()') ? 'Подписать и отправить' : 'Отправить'}</button><div class="out" aria-live="polite"></div></form>`);
+    box.insertAdjacentHTML('beforeend', `<form class="fn" data-f="${i}"${f.id ? ` id="f-${f.id}"` : ''}${f.p && f.p !== 'db' ? ' hidden' : ''}><h3><span data-t>${esc(f.t)}</span>${role}</h3><h3><code>${esc(f.sig)}</code></h3><p data-d>${esc(f.d)}</p>${f.a.map(inputHtml).join('')}<button class="btn" type="submit">${f.a.length || f.sig.endsWith('()') ? 'Подписать и отправить' : 'Отправить'}</button><div class="out" aria-live="polite"></div></form>`);
   });
   Q.forEach((q, i) => {
-    document.querySelector('[data-group="q"]').insertAdjacentHTML('beforeend', `<form class="fn" data-q="${i}"><h3><span>${esc(q.t)}</span></h3>${q.sig ? `<h3><code>${esc(q.sig)}</code></h3>` : ''}${q.d ? `<p>${esc(q.d)}</p>` : ''}${q.a.map(inputHtml).join('')}<button class="btn ghost" type="submit">Проверить</button><div class="out" aria-live="polite"></div></form>`);
+    document.querySelector('[data-group="q"]').insertAdjacentHTML('beforeend', `<form class="fn" data-q="${i}"${q.p && q.p !== 'db' ? ' hidden' : ''}><h3><span>${esc(q.t)}</span></h3>${q.sig ? `<h3><code>${esc(q.sig)}</code></h3>` : ''}${q.d ? `<p>${esc(q.d)}</p>` : ''}${q.a.map(inputHtml).join('')}<button class="btn ghost" type="submit">Проверить</button><div class="out" aria-live="polite"></div></form>`);
   });
+}
+/** Формы под профиль облигации: db — дисконтная, cb — купонная. */
+function applyProfile(p) {
+  st.profile = p;
+  document.querySelectorAll('form.fn[data-f]').forEach(form => {
+    const f = F[+form.dataset.f], cb = p === 'cb';
+    form.hidden = !!f.p && f.p !== p;
+    form.querySelector('[data-d]').textContent = cb && f.dcb ? f.dcb : f.d;
+    form.querySelector('[data-t]').textContent = cb && f.tcb ? f.tcb : f.t;
+  });
+  document.querySelectorAll('form.fn[data-q]').forEach(form => { const q = Q[+form.dataset.q]; form.hidden = !!q.p && q.p !== p; });
+  const cb = p === 'cb';
+  $('#cbCard').hidden = !cb; $('#regDueTh').hidden = !cb; $('#regToCoupons').hidden = !cb; $('#fNextRow').hidden = !cb;
+  $('#fundTitle').textContent = cb ? 'Резерв на купоны и погашение' : 'Обеспечение погашения';
+  $('#fLiabT').textContent = cb ? 'Номинал + начисленные купоны' : 'Обязательства по номиналу';
+  $('#fGapT').textContent = cb ? 'Не хватает до полного погашения' : 'Не хватает';
+  $('#regBody').innerHTML = ''; st.holders = []; st.couponPayees = [];
 }
 function setOut(form, cls, html) { const o = form.querySelector('.out'); o.className = 'out ' + cls; o.innerHTML = html; if (cls === 'err') noteErr((form.querySelector('h3 span') || {}).textContent, o.textContent); }
 function noteErr(op, text) { st.lastErr = (op ? op + ': ' : '') + String(text || '').trim(); }
@@ -809,8 +845,9 @@ async function onForm(e) {
       const q = Q[+form.dataset.q];
       if (q.custom === 'addr') {
         const p = await norm(q.a[0], vals[0]);
-        const [b, w, z] = await Promise.all([view('balanceOf(address)', [p]), view('whitelisted(address)', [p], 'bool'), view('frozen(address)', [p], 'bool')]);
-        setOut(form, 'ok', `Облигаций: <b>${b}</b> · допуск: ${w ? 'есть' : 'нет'} · арест: ${z ? 'да' : 'нет'}`);
+        const [b, w, z, due] = await Promise.all([view('balanceOf(address)', [p]), view('whitelisted(address)', [p], 'bool'), view('frozen(address)', [p], 'bool'),
+          st.profile === 'cb' ? view('couponsDue(address)', [p]) : Promise.resolve(null)]);
+        setOut(form, 'ok', `Облигаций: <b>${b}</b> · допуск: ${w ? 'есть' : 'нет'} · арест: ${z ? 'да' : 'нет'}` + (due != null ? ` · начислено купонов: ${esc(pay(due))}` : ''));
       } else {
         const params = []; for (let k = 0; k < q.a.length; k++) params.push(await norm(q.a[k], vals[k]));
         const v = await view(q.sig, params, q.out);
@@ -845,16 +882,15 @@ async function detectStandard() {
   const has = id => view('supportsInterface(bytes4)', [{ type: 'bytes32', value: id.padEnd(64, '0') }], 'bool');
   let erc165 = false;
   try { erc165 = await has(IID.erc165); } catch (e) { /* нет supportsInterface — версия 1 */ }
-  if (!erc165) return { ok: true, label: 'oRC-200R-DB · версия 0 (без supportsInterface)' };
+  if (!erc165) return { ok: true, profile: 'db', label: 'oRC-200R-DB · версия 0 (без supportsInterface)' };
   const [core, db] = await Promise.all([has(IID.core), has(IID.db)]);
   let label = ''; try { label = await view('standard()', [], 'string'); } catch (e) { /* без standard() */ }
-  if (core && db) return { ok: true, label: label || 'oRC-200R-DB' };
+  if (core && db) return { ok: true, profile: 'db', label: label || 'oRC-200R-DB' };
   if (!core && await has(IID.orc20)) return { ok: false, label: label || 'oRC-20',
-    why: 'Это токен oRC-20, а не облигация: консоль управляет облигациями oRC-200R-DB. Баланс и функции токена смотрите на странице контракта в обозревателе.' };
-  if (core && await has(IID.cb)) return { ok: false, label: label || 'oRC-200R-CB',
-    why: 'Это купонная облигация oRC-200R-CB. Управление купонными облигациями в консоли появится в следующей версии; пока функции контракта (внесение средств, выплата купонов, погашение) вызывайте на странице контракта в обозревателе.' };
+    why: 'Это токен oRC-20, а не облигация: консоль управляет облигациями oRC-200R-DB и oRC-200R-CB. Баланс и функции токена смотрите на странице контракта в обозревателе.' };
+  if (core && await has(IID.cb)) return { ok: true, profile: 'cb', label: label || 'oRC-200R-CB' };
   return { ok: false, label: label || (core ? 'oRC-200R (другой профиль)' : 'не oRC-200R'),
-    why: core ? 'Контракт — токен oRC-200R другого профиля, а консоль работает с дисконтными облигациями oRC-200R-DB.' : 'Контракт не поддерживает стандарт oRC-200R.' };
+    why: core ? 'Контракт — токен oRC-200R другого профиля, а консоль работает с дисконтными (oRC-200R-DB) и купонными (oRC-200R-CB) облигациями.' : 'Контракт не поддерживает стандарт oRC-200R.' };
 }
 
 /* ---------- overview ---------- */
@@ -862,9 +898,11 @@ async function refresh() {
   try {
     const bondHex = await addrToHex20(cfg.bond);
     const S = (sig, type) => view(sig, [], type);
-    const keys = [['name', 'string'], ['symbol', 'string'], ['isin', 'string'], ['FACE_CURRENCY', 'string'], ['paymentToken', 'address'], ['paymentDecimals', 'uint8'], ['faceValue'], ['rateBps'], ['issueDate'], ['maturityDate'], ['placementEndDate'], ['tradingCutoffDate'], ['maxSupply'], ['totalSupply'], ['totalRedeemed'], ['totalCancelled'], ['treasury', 'address'], ['paused', 'bool'], ['directSubscriptionEnabled', 'bool'], ['freeTransfersEnabled', 'bool'], ['currentPrice'], ['redemptionLiability'], ['redemptionReserve'], ['holdersCount'], ['ADMIN_ROLE', 'bytes32'], ['REGISTRAR_ROLE', 'bytes32'], ['SETTLEMENT_ROLE', 'bytes32'], ['PAUSER_ROLE', 'bytes32']];
+    if (st.stdFor !== cfg.bond) { try { st.std = await detectStandard(); } catch (e) { st.std = { ok: true, profile: 'db', label: 'не определён' }; } st.stdFor = cfg.bond; }
+    const cb = st.std.profile === 'cb';
+    if (st.profile !== (cb ? 'cb' : 'db')) applyProfile(cb ? 'cb' : 'db');
+    const keys = [['name', 'string'], ['symbol', 'string'], ['isin', 'string'], ['FACE_CURRENCY', 'string'], ['paymentToken', 'address'], ['paymentDecimals', 'uint8'], ['faceValue'], ...(cb ? CB_KEYS : [['rateBps']]), ['issueDate'], ['maturityDate'], ['placementEndDate'], ['tradingCutoffDate'], ['maxSupply'], ['totalSupply'], ['totalRedeemed'], ['totalCancelled'], ['treasury', 'address'], ['paused', 'bool'], ['directSubscriptionEnabled', 'bool'], ['freeTransfersEnabled', 'bool'], ['currentPrice'], ['redemptionLiability'], ['redemptionReserve'], ['holdersCount'], ['ADMIN_ROLE', 'bytes32'], ['REGISTRAR_ROLE', 'bytes32'], ['SETTLEMENT_ROLE', 'bytes32'], ['PAUSER_ROLE', 'bytes32']];
     const vals = await Promise.all(keys.map(([k, t]) => S(k + '()', t || 'uint256')));
-    if (st.stdFor !== cfg.bond) { try { st.std = await detectStandard(); } catch (e) { st.std = { ok: true, label: 'не определён' }; } st.stdFor = cfg.bond; }
     const i = {}; keys.forEach(([k], n) => i[k] = vals[n]); st.i = i; i.face = i.faceValue;
     ROLES.forEach(([r]) => st.roleHash[r] = i[r]);
     st.payAddr = await hex20ToAddr(i.paymentToken); st.payDec = Number(i.paymentDecimals);
@@ -872,24 +910,45 @@ async function refresh() {
     document.querySelectorAll('[data-unit]').forEach(el => el.textContent = '(' + st.paySym + ')');
     const now = BigInt(Math.floor(Date.now() / 1000));
     const ph = now < i.issueDate ? 'Размещение ещё не началось' : now < i.placementEndDate ? 'Идёт первичное размещение' : now < i.tradingCutoffDate ? 'Обращение' : now < i.maturityDate ? 'Торги закрыты, реестр зафиксирован' : 'Погашение';
-    $('#phase').textContent = i.paused ? ph + ' · ПАУЗА' : ph;
+    const phc = cb ? ph + ' · купонов наступило ' + i.couponsPassed + ' из ' + i.couponCount : ph;
+    $('#phase').textContent = i.paused ? phc + ' · ПАУЗА' : phc;
     $('#heroName').textContent = i.name || '—';
     $('#heroIsin').textContent = (i.symbol ? i.symbol + ' · ' : '') + 'ISIN ' + (i.isin || 'не задан');
     $('#sPrice').textContent = pay(i.currentPrice);
-    $('#sPricePct').textContent = (Number(i.currentPrice * 1000000n / i.face) / 10000).toLocaleString('ru-RU') + '% номинала';
+    $('#sPricePct').textContent = cb ? 'номинал + НКД ' + pay(i.accruedInterest) : (Number(i.currentPrice * 1000000n / i.face) / 10000).toLocaleString('ru-RU') + '% номинала';
     $('#sSupply').textContent = i.totalSupply.toLocaleString('ru-RU');
     $('#sMax').textContent = 'из ' + i.maxSupply.toLocaleString('ru-RU') + ' · погашено ' + i.totalRedeemed;
     const left = i.maturityDate > now ? Number(i.maturityDate - now) : 0;
     $('#sLeft').textContent = left ? Math.ceil(left / 86400) + ' дн.' : 'наступило';
     $('#sMat').textContent = date(i.maturityDate);
-    const pct = i.redemptionLiability > 0n ? Number(i.redemptionReserve * 1000n / i.redemptionLiability) / 10 : 100;
-    const gap = i.redemptionLiability > i.redemptionReserve ? i.redemptionLiability - i.redemptionReserve : 0n;
+    const liab = cb ? i.totalLiability : i.redemptionLiability;
+    const pct = liab > 0n ? Number(i.redemptionReserve * 1000n / liab) / 10 : 100;
+    const gap = liab > i.redemptionReserve ? liab - i.redemptionReserve : 0n;
+    let fundNeed = gap;
+    if (cb) {
+      // к ближайшему купону: начисленное и невыплаченное + купон на всё, что в обращении
+      const next = i.couponsPassed < i.couponCount ? i.couponLiability + i.totalSupply * i.couponAmount : i.couponLiability;
+      const short = next > i.redemptionReserve ? next - i.redemptionReserve : 0n;
+      $('#fNext').textContent = (i.nextCouponDate ? date(i.nextCouponDate) + ': ' : 'после последнего купона: ') + (short ? pay(short) : 'резерва хватает');
+      if (!i.isMatured) fundNeed = short;
+    }
     $('#fundBar').classList.toggle('full', gap === 0n);
     $('#fundBar span').style.width = Math.min(100, pct) + '%';
     $('#fundFlag').innerHTML = gap === 0n ? '<span class="flag on">обеспечено полностью</span>' : `<span class="flag off">${pct.toLocaleString('ru-RU')}%</span>`;
-    $('#fLiab').textContent = pay(i.redemptionLiability); $('#fRes').textContent = pay(i.redemptionReserve); $('#fGap').textContent = gap ? pay(gap) : '—';
-    const fund = document.querySelector('#f-fund [name]'); if (fund && gap && !fund.value) fund.value = formatUnits(gap, st.payDec).replace(/ /g, '');
-    const P = [
+    $('#fLiab').textContent = pay(liab); $('#fRes').textContent = pay(i.redemptionReserve); $('#fGap').textContent = gap ? pay(gap) : '—';
+    const fund = document.querySelector('#f-fund [name]'); if (fund && fundNeed && !fund.value) fund.value = formatUnits(fundNeed, st.payDec).replace(/ /g, '');
+    const P = cb ? [
+      ['Номинал', pay(i.faceValue) + ' (' + i.FACE_CURRENCY + ')'], ['Ставка купона', (Number(i.couponRateBps) / 100).toLocaleString('ru-RU') + '% годовых'],
+      ['Купон на облигацию', pay(i.couponAmount) + ' · ' + i.couponsPerYear + ' ' + plural(i.couponsPerYear, 'раз', 'раза', 'раз') + ' в год'],
+      ['Купонов', i.couponsPassed + ' наступило из ' + i.couponCount], ['Следующий купон', i.nextCouponDate ? date(i.nextCouponDate) : 'все наступили'],
+      ['НКД сейчас', pay(i.accruedInterest)],
+      ['Начало размещения', date(i.issueDate)], ['Конец размещения', date(i.placementEndDate)], ['Закрытие торгов', date(i.tradingCutoffDate)], ['Погашение', date(i.maturityDate)],
+      ['Объём выпуска', i.maxSupply.toLocaleString('ru-RU') + ' шт.'], ['Аннулировано', String(i.totalCancelled)], ['Держателей', String(i.holdersCount)],
+      ['Выплачено купонов', pay(i.totalCouponsPaid)], ['Начислено, не выплачено', pay(i.couponLiability)],
+      ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Прямая покупка', flag(i.directSubscriptionEnabled, 'разрешена', 'выключена')], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только KASE')],
+      ['Стейблкоин', aLink(st.payAddr) + ' ' + esc(st.paySym)], ['Казначейство', aLink(await hex20ToAddr(i.treasury))], ['Контракт', aLink(cfg.bond)],
+      ['Стандарт', st.std.label]
+    ] : [
       ['Номинал', pay(i.faceValue) + ' (' + i.FACE_CURRENCY + ')'], ['Доходность', (Number(i.rateBps) / 100).toLocaleString('ru-RU') + '% годовых'],
       ['Начало размещения', date(i.issueDate)], ['Конец размещения', date(i.placementEndDate)], ['Закрытие торгов', date(i.tradingCutoffDate)], ['Погашение', date(i.maturityDate)],
       ['Объём выпуска', i.maxSupply.toLocaleString('ru-RU') + ' шт.'], ['Аннулировано', String(i.totalCancelled)], ['Держателей', String(i.holdersCount)],
@@ -898,6 +957,7 @@ async function refresh() {
       ['Стандарт', st.std.label]
     ];
     $('#params').innerHTML = P.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${/^</.test(v) ? v : esc(v)}</dd></div>`).join('');
+    if (cb) drawCoupons(i, now);
     await refreshMine();
     $('#lastUpd').textContent = 'Обновлено ' + new Date().toLocaleTimeString('ru-RU');
     $('#globalNote').innerHTML = st.std.ok ? '' : `<div class="note bad">${esc(st.std.why)}</div>`;
@@ -908,33 +968,69 @@ async function refresh() {
     noteErr('Чтение контракта', e && e.message || e);
   }
 }
+/* Дополнительные поля купонной облигации (oRC-200R-CB). */
+const CB_KEYS = [['couponRateBps'], ['couponsPerYear'], ['couponCount'], ['couponPeriod'], ['couponAmount'], ['couponsPassed'], ['nextCouponDate'], ['accruedInterest'],
+  ['couponLiability'], ['totalLiability'], ['totalCouponsPaid'], ['creditorsCount'], ['isMatured', 'bool']];
+const plural = (n, one, few, many) => { n = Math.abs(Number(n)) % 100; const d = n % 10; return n > 10 && n < 20 ? many : d === 1 ? one : d >= 2 && d <= 4 ? few : many; };
+/** Календарь купонов: даты считаются как в контракте — issueDate + k · couponPeriod. */
+function drawCoupons(i, now) {
+  const n = Number(i.couponCount), passed = Number(i.couponsPassed), rows = [];
+  for (let k = 1; k <= n; k++) {
+    const d = i.issueDate + BigInt(k) * i.couponPeriod, last = k === n;
+    const status = k <= passed ? (last ? 'наступил · погашение' : 'наступил') : k === passed + 1 ? (last ? 'ближайший · погашение' : 'ближайший') : (last ? 'погашение' : 'впереди');
+    const total = k <= passed ? '—' : pay(i.totalSupply * i.couponAmount);
+    rows.push(`<tr${k === passed + 1 ? ' style="font-weight:600"' : ''}><td>${k}</td><td>${esc(date(d))}</td><td class="n">${esc(pay(i.couponAmount))}</td><td class="n">${esc(total)}</td><td>${esc(status)}</td></tr>`);
+  }
+  $('#cbBody').innerHTML = rows.join('');
+  $('#cbInfo').textContent = `${i.couponsPerYear} ${plural(i.couponsPerYear, 'раз', 'раза', 'раз')} в год · период ${(Number(i.couponPeriod) / 86400).toLocaleString('ru-RU')} дн.`;
+}
 async function refreshMine() {
   if (!st.me) { $('#mine').innerHTML = '<div><dt>Подключите OrgonLink, чтобы увидеть баланс и роли</dt><dd></dd></div>'; return; }
   const me = { type: 'address', value: st.meHex }, bond = { type: 'address', value: await addrToHex20(cfg.bond) };
-  const [b, w, z, pb, pa, ...rs] = await Promise.all([view('balanceOf(address)', [me]), view('whitelisted(address)', [me], 'bool'), view('frozen(address)', [me], 'bool'),
+  const cb = st.profile === 'cb';
+  const [b, w, z, pb, pa, due, ...rs] = await Promise.all([view('balanceOf(address)', [me]), view('whitelisted(address)', [me], 'bool'), view('frozen(address)', [me], 'bool'),
     view('balanceOf(address)', [me], 'uint256', st.payAddr), view('allowance(address,address)', [me, bond], 'uint256', st.payAddr),
+    cb ? view('couponsDue(address)', [me]) : Promise.resolve(null),
     ...ROLES.map(([r]) => view('hasRole(bytes32,address)', [{ type: 'bytes32', value: st.roleHash[r].slice(2) }, me], 'bool'))]);
   ROLES.forEach(([r], n) => st.roles[r] = rs[n]);
-  st.mine = { b, w, z, pb, pa };
+  st.mine = { b, w, z, pb, pa, due };
   document.querySelectorAll('[data-role]').forEach(c => { const h = st.roles[c.dataset.role]; c.className = 'chip ' + (h ? 'have' : 'miss'); c.title = h ? 'У вас есть эта роль' : 'У подключённого адреса нет этой роли'; });
   const R = [['Облигаций', String(b)], ['Допуск (KYC)', flag(w, 'есть', 'нет')], ['Арест', flag(z, 'да', 'нет', true)], [st.paySym + ' на кошельке', pay(pb)], ['Разрешено контракту списать', pay(pa)],
     ['Роли', ROLES.filter(([r]) => st.roles[r]).map(([, n]) => n).join(', ') || 'нет']];
-  if (b > 0n && st.i.currentPrice) R.splice(1, 0, ['Стоимость по расчётной цене', pay(b * st.i.currentPrice)]);
+  if (b > 0n && st.i.currentPrice) R.splice(1, 0, [cb ? 'Стоимость по номиналу + НКД' : 'Стоимость по расчётной цене', pay(b * st.i.currentPrice)]);
+  if (cb) R.splice(1, 0, ['Начислено купонов', due > 0n ? pay(due) + ' — можно получить («Инвестор» → «Получить мои купоны»)' : pay(due)]);
   $('#mine').innerHTML = R.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${/^</.test(v) ? v : esc(v)}</dd></div>`).join('');
 }
 async function loadRegistry() {
   const body = $('#regBody'); body.innerHTML = ''; $('#regInfo').textContent = 'Загрузка…';
   try {
-    const n = Number(await view('holdersCount()')), lim = Math.min(n, 500), rows = [];
+    const cb = st.profile === 'cb', n = Number(await view('holdersCount()')), lim = Math.min(n, 500), rows = [], payees = [], seen = new Set();
+    const addRow = async (h, num, sold) => {
+      const p = { type: 'address', value: h };
+      const [b, w, z, due] = await Promise.all([view('balanceOf(address)', [p]), view('whitelisted(address)', [p], 'bool'), view('frozen(address)', [p], 'bool'),
+        cb ? view('couponsDue(address)', [p]) : Promise.resolve(0n)]);
+      const a = await hex20ToAddr(h);
+      if (due > 0n && !z) payees.push(a);
+      body.insertAdjacentHTML('beforeend', `<tr><td>${num}</td><td>${aLink(a)}${sold ? ' <span class="sub">продал, купоны не получены</span>' : ''}</td><td class="n">${b.toLocaleString('ru-RU')}</td>${cb ? `<td class="n">${esc(pay(due))}</td>` : ''}<td>${flag(w, 'есть', 'нет')}</td><td>${flag(z, 'да', 'нет', true)}</td></tr>`);
+      return a;
+    };
     for (let k = 0; k < lim; k++) {
       const h = await view('holderAt(uint256)', [{ type: 'uint256', value: BigInt(k) }], 'address');
-      const p = { type: 'address', value: h };
-      const [b, w, z] = await Promise.all([view('balanceOf(address)', [p]), view('whitelisted(address)', [p], 'bool'), view('frozen(address)', [p], 'bool')]);
-      const a = await hex20ToAddr(h); rows.push(a);
-      body.insertAdjacentHTML('beforeend', `<tr><td>${k + 1}</td><td>${aLink(a)}</td><td class="n">${b.toLocaleString('ru-RU')}</td><td>${flag(w, 'есть', 'нет')}</td><td>${flag(z, 'да', 'нет', true)}</td></tr>`);
+      seen.add(h); rows.push(await addRow(h, k + 1, false));
     }
-    st.holders = rows;
-    $('#regInfo').textContent = n ? `Держателей: ${n}` + (n > lim ? ` (показаны первые ${lim})` : '') : 'Держателей пока нет.';
+    let extra = 0;
+    if (cb) {
+      // адреса с невыплаченными купонами, которые уже продали облигации (их нет в реестре держателей)
+      const c = Math.min(Number(await view('creditorsCount()')), 500);
+      for (let k = 0; k < c; k++) {
+        const h = await view('creditorAt(uint256)', [{ type: 'uint256', value: BigInt(k) }], 'address');
+        if (seen.has(h)) continue;
+        seen.add(h); extra++; await addRow(h, '—', true);
+      }
+    }
+    st.holders = rows; st.couponPayees = payees;
+    $('#regInfo').textContent = (n ? `Держателей: ${n}` + (n > lim ? ` (показаны первые ${lim})` : '') : 'Держателей пока нет.')
+      + (cb ? ` · продавших с невыплаченными купонами: ${extra} · к выплате купонов: ${payees.length} адрес(ов)` : '');
   } catch (e) { $('#regInfo').textContent = 'Ошибка: ' + (e.message || e); }
 }
 
@@ -984,11 +1080,13 @@ $('#tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab" role="tab" data
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { location.hash = t.dataset.t; show(t.dataset.t); } });
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 renderForms();
+st.profile = 'db';
 document.addEventListener('submit', onForm);
 $('#connectBtn').addEventListener('click', connect);
 $('#refreshBtn').addEventListener('click', refresh);
 $('#regLoad').addEventListener('click', loadRegistry);
 $('#regToBatch').addEventListener('click', async () => { if (!st.holders.length) await loadRegistry(); const t = document.querySelector('#f-redeemBatch textarea'); t.value = st.holders.join('\n'); location.hash = 'registrar'; t.focus(); });
+$('#regToCoupons').addEventListener('click', async () => { await loadRegistry(); const t = document.querySelector('#f-payCoupons textarea'); t.value = st.couponPayees.join('\n'); location.hash = 'registrar'; t.focus(); });
 $('#logClear').addEventListener('click', () => { LOG = []; store.set('orgonBond.log', LOG); drawLog(); });
 $('#cNet').addEventListener('change', e => { const n = NETS[e.target.value]; $('#cNode').value = n.node; $('#cExp').value = n.explorer; $('#cBond').value = n.bond; if (!n.bond) $('#cMsg').textContent = 'Укажите адрес контракта в этой сети'; });
 $('#cSave').addEventListener('click', async () => {
@@ -1031,7 +1129,9 @@ function aiContext() {
     Object.assign(ctx, {
       name: i.name + (i.symbol ? ' (' + i.symbol + ')' : ''), isin: i.isin || 'не задан', phase: txt('#phase'),
       price: txt('#sPrice') + ' · ' + txt('#sPricePct'), supply: txt('#sSupply') + ' ' + txt('#sMax'),
-      funding: txt('#fundFlag') + '; не хватает: ' + txt('#fGap'),
+      funding: txt('#fundFlag') + '; не хватает: ' + txt('#fGap') + (st.profile === 'cb' ? '; к ближайшему купону: ' + txt('#fNext') : ''),
+      standard: st.std ? st.std.label : '',
+      coupons: st.profile === 'cb' ? `купон ${pay(i.couponAmount)} на облигацию, ${i.couponsPerYear} раз в год; наступило ${i.couponsPassed} из ${i.couponCount}; следующий ${i.nextCouponDate ? date(i.nextCouponDate) : '—'}; НКД ${pay(i.accruedInterest)}; выплачено ${pay(i.totalCouponsPaid)}; начислено и не выплачено ${pay(i.couponLiability)}` : '',
       dates: `размещение ${date(i.issueDate)} – ${date(i.placementEndDate)}; закрытие торгов ${date(i.tradingCutoffDate)}; погашение ${date(i.maturityDate)}`,
       modes: `пауза: ${i.paused ? 'да' : 'нет'}; прямая покупка: ${i.directSubscriptionEnabled ? 'разрешена' : 'выключена'}; свободные переводы: ${i.freeTransfersEnabled ? 'разрешены' : 'только через KASE'}`,
     });
@@ -1040,7 +1140,7 @@ function aiContext() {
     ctx.roles = ROLES.filter(([r]) => st.roles[r]).map(([, n]) => n);
     if (!ctx.roles.length) ctx.roles = ['нет ролей'];
     ctx.status = `допуск (белый список): ${st.mine.w ? 'есть' : 'нет'}; арест: ${st.mine.z ? 'да' : 'нет'}`;
-    ctx.balances = `облигаций: ${st.mine.b}; ${pay(st.mine.pb)} на кошельке; разрешено контракту списать: ${pay(st.mine.pa)}`;
+    ctx.balances = `облигаций: ${st.mine.b}; ${pay(st.mine.pb)} на кошельке; разрешено контракту списать: ${pay(st.mine.pa)}` + (st.mine.due != null ? `; начислено купонов: ${pay(st.mine.due)}` : '');
   }
   return ctx;
 }
@@ -1179,7 +1279,6 @@ function tkRows(d, T) {
     ['Код контракта', T.name + ' · ' + T.standard + ' · ' + T.compiler + ' · SHA-256 ' + T.sha256.slice(0, 12) + '…']
   ];
 }
-const plural = (n, one, few, many) => { n = Math.abs(Number(n)) % 100; const d = n % 10; return n > 10 && n < 20 ? many : d === 1 ? one : d >= 2 && d <= 4 ? few : many; };
 function cbRows(d, T, now, warn) {
   const { t, dec, sym } = d, money = v => formatUnits(v, dec, 6) + ' ' + sym, appr = d.start ? '' : '≈ ';
   $('#nbUnit').textContent = '(' + sym + ')';
@@ -1303,14 +1402,14 @@ async function nbDeploy() {
     say('ok', d.kind === 'token'
       ? `Токен развёрнут: ${alink} · комиссия ${esc(orgon(fee))} · ${tlink}<br>Начальный объём — на вашем адресе. Довыпуск, паузу и передачу владения вызывайте на странице контракта в обозревателе.`
       : d.kind === 'coupon'
-      ? `Купонная облигация развёрнута: ${alink} · комиссия ${esc(orgon(fee))} · ${tlink}<br>Управление купонными облигациями в консоли появится в следующей версии; пока функции контракта вызывайте на странице контракта в обозревателе.`
+      ? `Купонная облигация развёрнута: ${alink} · комиссия ${esc(orgon(fee))} · ${tlink}<br><button class="btn sm" type="button" data-open="${esc(net)}|${esc(addr)}" style="margin-top:8px">Открыть выпуск в консоли</button>`
       : `Контракт развёрнут: ${alink} · комиссия ${esc(orgon(fee))} · ${tlink}<br><button class="btn sm" type="button" data-open="${esc(net)}|${esc(addr)}" style="margin-top:8px">Открыть выпуск в консоли</button>`);
   } catch (e) {
     say('err', esc(e && e.message ? e.message : String(e)));
   } finally { btn.disabled = false; }
 }
 function nbDraw() {
-  $('#nbIssues').innerHTML = ISSUES.length ? ISSUES.map(r => `<div><span><b>${esc(r.name)}</b> · ${esc(r.symbol)} · <span class="sub">${KIND_LABEL[r.kind] || 'облигация'}, ${esc(NETS[r.net] ? NETS[r.net].label : r.net)}, ${esc(r.at)}</span></span><span>${r.addr ? `<a class="mono" href="${esc(nbExp(r.net))}/contract/${esc(r.addr)}" target="_blank" rel="noopener">${esc(shortA(r.addr))}</a>` : ''} <span class="sub">${esc(r.status)}</span>${r.addr && r.status === 'развёрнут' && (r.kind || 'bond') === 'bond' ? ` <button class="btn ghost sm" type="button" data-open="${esc(r.net)}|${esc(r.addr)}">Открыть</button>` : ''}</span></div>`).join('') : '<p class="sub">Пока нет.</p>';
+  $('#nbIssues').innerHTML = ISSUES.length ? ISSUES.map(r => `<div><span><b>${esc(r.name)}</b> · ${esc(r.symbol)} · <span class="sub">${KIND_LABEL[r.kind] || 'облигация'}, ${esc(NETS[r.net] ? NETS[r.net].label : r.net)}, ${esc(r.at)}</span></span><span>${r.addr ? `<a class="mono" href="${esc(nbExp(r.net))}/contract/${esc(r.addr)}" target="_blank" rel="noopener">${esc(shortA(r.addr))}</a>` : ''} <span class="sub">${esc(r.status)}</span>${r.addr && r.status === 'развёрнут' && (r.kind || 'bond') !== 'token' ? ` <button class="btn ghost sm" type="button" data-open="${esc(r.net)}|${esc(r.addr)}">Открыть</button>` : ''}</span></div>`).join('') : '<p class="sub">Пока нет.</p>';
 }
 /** Переключает консоль на выпуск: сеть и адрес контракта сохраняются в настройках. */
 function nbOpen(net, addr) {

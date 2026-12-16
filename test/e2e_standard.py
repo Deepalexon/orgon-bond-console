@@ -8,7 +8,7 @@
   * версия 1 — «oRC-200R-DB · версия 0», предупреждения нет;
   * другой профиль — предупреждение «другого профиля»;
   * токен oRC-20 — предупреждение «токен oRC-20, а не облигация»;
-  * купонная облигация — пояснение, что управление ею появится в следующей версии.
+  * купонная облигация — «oRC-200R-CB/1», без предупреждения.
 
 Запуск: python3 test/e2e_standard.py (нужны Python 3 и Playwright с Chromium).
 """
@@ -60,7 +60,9 @@ def answer(body):
         return REVERT if m == 'v1' else OK(s({'v2': 'oRC-200R-DB/1', 'eq': 'oRC-200R-EQ/1', 'orc20': 'oRC-20', 'cb': 'oRC-200R-CB/1'}[m]))
     if m == 'orc20' and sel not in ('name()', 'symbol()', 'totalSupply()', 'paused()'):
         return REVERT
-    if m in ('eq', 'cb') and sel in DB_ONLY:
+    if m == 'cb' and sel == 'rateBps()':
+        return REVERT
+    if m == 'eq' and sel in DB_ONLY:
         return REVERT
     if sel in ('name()', 'symbol()', 'isin()', 'FACE_CURRENCY()'):
         return OK(s({'name()': 'Proba bond', 'symbol()': 'PDB', 'isin()': '', 'FACE_CURRENCY()': 'USD'}[sel]))
@@ -116,7 +118,7 @@ async def main():
     params, note, errs = out['orc20']
     assert 'токен oRC-20, а не облигация' in note and not errs, ('orc20', note, errs)
     params, note, errs = out['cb']
-    assert 'купонная облигация oRC-200R-CB' in note and not errs, ('cb', note, errs)
-    print('Выполнено: стандарт распознаётся — v2:', 'oRC-200R-DB/1', '· v1: версия 0 · другой профиль, oRC-20 и CB: предупреждение')
+    assert 'oRC-200R-CB/1' in params and not note.strip() and not errs, ('cb', params, note, errs)
+    print('Выполнено: стандарт распознаётся — v2:', 'oRC-200R-DB/1', '· v1: версия 0 · CB: oRC-200R-CB/1 · другой профиль и oRC-20: предупреждение')
 
 asyncio.run(main())
