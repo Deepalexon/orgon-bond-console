@@ -155,7 +155,7 @@ async def main():
         for want in ['Токен oRC-20', 'Токен XYZ', '1 000 000 XYZ', 'до 5 000 000 XYZ', 'oLpMZmrxykCpwUxwewrSnNMMbQMKYPyknc', 'ORC20Token · oRC-20', 'Сжигание\nнет']:
             assert want in prev, (want, prev)
         cost = norm(await pg.locator('#nbCost').inner_text())
-        assert 'Комиссия ≈ 140' in cost and 'лимит 1 000 ORGON' in cost, cost
+        assert 'Комиссия ≈ 115' in cost and 'лимит 1 000 ORGON' in cost, cost
 
         # 4. развёртывание
         await pg.check('#nbAgree')

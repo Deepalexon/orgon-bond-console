@@ -9,7 +9,7 @@ const { ethers } = require('ethers');
 const html = fs.readFileSync(path.join(__dirname, '..', 'OrgonBond_console.html'), 'utf8');
 const libSrc = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const ctx = vm.createContext({ TextEncoder, TextDecoder, crypto: globalThis.crypto });
-vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits, encodeTerms, termsProblem, encodeTokenArgs, tokenProblem, TOKEN_TEMPLATE, bondSchedule, bondPrice, deployProblem, BOND_TEMPLATE };', ctx);
+vm.runInContext(libSrc + '\n;globalThis.L = { addrToHex20, hex20ToAddr, abiEncode, abiDecode, decodeRevert, toBytes32, parseUnits, formatUnits, encodeTerms, termsProblem, encodeTokenArgs, tokenProblem, TOKEN_TEMPLATE, COUPON_TEMPLATE, encodeCouponTerms, couponTermsProblem, couponSchedule, bondSchedule, bondPrice, deployProblem, BOND_TEMPLATE };', ctx);
 const L = ctx.L;
 
 (async () => {
@@ -105,5 +105,32 @@ const L = ctx.L;
   assert.match(L.tokenProblem(Object.assign({}, tk, { mint: false, supply: 0n })), /больше нуля/);
   assert.match(L.tokenProblem(Object.assign({}, tk, { decimals: 19 })), /от 0 до 18/);
   assert.match(L.tokenProblem(Object.assign({}, tk, { symbol: '' })), /тикер/);
+  // ---- новый выпуск: купонная облигация ----
+  const CBT = L.COUPON_TEMPLATE, sha = h => require('crypto').createHash('sha256').update(Buffer.from(h, 'hex')).digest('hex');
+  assert.strictEqual(sha(CBT.init), CBT.sha256, 'SHA-256 кода купонной облигации');
+  assert.strictEqual(sha(L.BOND_TEMPLATE.init), L.BOND_TEMPLATE.sha256, 'SHA-256 кода дисконтной облигации');
+  assert.strictEqual(CBT.standard, 'oRC-200R-CB/1');
+  for (const f of ['claimCoupons', 'payCoupons', 'couponsDue', 'accruedInterest', 'couponDate', 'redeem', 'fundRedemption', 'supportsInterface'])
+    assert.ok(CBT.abi.some(e => e.name === f && e.type === 'Function'), 'в ABI купонной есть ' + f);
+  const cbt = { name: 'Купонная XYZ 8% 2029', symbol: 'XYZCB29', payHex: 'b9ade5ff6c127c508e0d6a3d1380af0702f8cb11', faceValue: 1000000000n, rateBps: 800n,
+    couponsPerYear: 2n, couponCount: 4n, issueDate: 1800000000n, placementDays: 30n, cutoffDays: 7n, maxSupply: 10000n };
+  const CT = '(string,string,address,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256)';
+  assert.strictEqual(L.encodeCouponTerms(cbt), coder.encode([CT], [[cbt.name, cbt.symbol, '0x' + cbt.payHex, cbt.faceValue, cbt.rateBps, cbt.couponsPerYear, cbt.couponCount, cbt.issueDate, cbt.placementDays, cbt.cutoffDays, cbt.maxSupply]]).slice(2), 'Terms купонной против ethers');
+  assert.strictEqual(L.couponTermsProblem(cbt), '');
+  const cbx = o => L.couponTermsProblem(Object.assign({}, cbt, o));
+  assert.match(cbx({ couponsPerYear: 3n }), /1, 2, 4 или 12/);
+  assert.match(cbx({ couponCount: 0n }), /от 1 до 600/);
+  assert.match(cbx({ placementDays: 183n }), /не позже первого купона/);
+  assert.strictEqual(cbx({ placementDays: 182n }), '');
+  assert.match(cbx({ cutoffDays: 183n }), /последнем купонном периоде/);
+  assert.match(cbx({ couponCount: 1n, placementDays: 100n, cutoffDays: 90n }), /после окончания размещения/);
+  assert.match(cbx({ faceValue: 100n, rateBps: 1n }), /округляется до нуля/);
+  assert.match(cbx({ rateBps: 10000n }), /меньше 100%/);
+  const cs = L.couponSchedule(cbt, 1800000000n);
+  assert.strictEqual(cs.period, 15768000n, 'полугодие = 182,5 дня');
+  assert.strictEqual(cs.coupon, 40000000n, 'купон 40');
+  assert.strictEqual(cs.dates.length, 4);
+  assert.strictEqual(cs.maturity, 1800000000n + 4n * 15768000n);
+  assert.strictEqual(cs.cutoff, cs.maturity - 7n * 86400n);
   console.log('Все тесты пройдены');
 })().catch(e => { console.error(e); process.exit(1); });
