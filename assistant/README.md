@@ -45,7 +45,8 @@ npx wrangler deploy                         # выложить Worker
 | --- | --- | --- |
 | `ALLOWED_ORIGINS` | `https://orgonscan.org` | Страницы, с которых принимаются вопросы (через запятую) |
 | `MODEL` | `claude-haiku-5-5` | Модель. `claude-sonnet-5-5` отвечает вдумчивее, но дороже |
-| `MAX_TOKENS` | `2048` | Максимальная длина ответа |
+| `MAX_TOKENS` | `4096` | Максимальная длина ответа вместе с размышлениями модели |
+| `EFFORT` | `low` | Глубина размышлений перед ответом (`low`, `medium`, `high`). Выше — дольше и дороже, ответ может обрезаться |
 | `[[ratelimits]]` | 10 вопросов в минуту | Ограничение частоты с одного IP |
 | `ANTHROPIC_API_KEY` | — | Ключ API. Задаётся только секретом: `npx wrangler secret put ANTHROPIC_API_KEY` |
 

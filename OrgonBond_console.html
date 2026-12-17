@@ -1274,6 +1274,7 @@ $('#cSave').addEventListener('click', async () => {
 });
 /* ---------- assistant ---------- */
 const AI_CHIPS = ['Где взять ORGON и стейблкоин?', 'С чего начать оператору выпуска после развёртывания контракта?', 'Как провести размещение через аукцион KASE (DvP)?', 'Что происходит после закрытия торгов?', 'Как инвестору погасить облигации?'];
+const AI_CHIPS_EQ = ['Где взять ORGON и стейблкоин?', 'Как провести пробный дивиденд по шагам?', 'Как разместить акции инвесторам?', 'Почему казначейство не получает дивиденд?'];
 st.chat = [];
 function mdLite(text) {
   const inline = t => esc(t)
@@ -1322,7 +1323,7 @@ function aiContext() {
 function aiDraw() {
   const log = $('#aiLog');
   if (!st.chat.length) {
-    const chips = (st.lastErr ? ['Почему не прошла последняя операция?'] : []).concat(AI_CHIPS);
+    const chips = (st.lastErr ? ['Почему не прошла последняя операция?'] : []).concat(st.profile === 'eq' ? AI_CHIPS_EQ : AI_CHIPS);
     log.innerHTML = `<p class="ai-hint">Задайте вопрос о работе с консолью: роли, порядок операций, сообщения об ошибках. Помощник видит открытую вкладку, состояние выпуска и роли подключённого адреса.</p><div class="ai-chips">${chips.map(c => `<button type="button">${esc(c)}</button>`).join('')}</div>`;
     return;
   }

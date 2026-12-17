@@ -164,10 +164,11 @@ test('консоль 1.8.3+ (sse: true) получает поток SSE без �
     assert.equal(sent.system[0].text, buildSystem()[0].text);
     assert.equal(sent.messages[0].content, 'Вопрос');
   });
-  // без MAX_TOKENS в настройках — 2048
+  // без MAX_TOKENS и EFFORT в настройках — 4096 и effort low
   await withFetch(() => sseResponse(['ok']), async calls => {
     const e = env(); delete e.MAX_TOKENS;
     await (await worker.fetch(post({ messages: [{ role: 'user', content: 'Вопрос' }], sse: true }, ORIGIN, '9.9.9.9'), e)).text();
-    assert.equal(JSON.parse(calls[0].init.body).max_tokens, 2048);
+    assert.equal(JSON.parse(calls[0].init.body).max_tokens, 4096);
+    assert.deepEqual(JSON.parse(calls[0].init.body).output_config, { effort: 'low' });
   });
 });

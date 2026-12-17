@@ -174,7 +174,10 @@ async function chat(request, env, origin) {
     },
     // Тело собирается склейкой: большой системный промпт не сериализуется заново на каждый вопрос.
     body: '{"model":' + JSON.stringify(env.MODEL || 'claude-haiku-5-5')
-      + ',"max_tokens":' + (Number(env.MAX_TOKENS) || 2048)
+      + ',"max_tokens":' + (Number(env.MAX_TOKENS) || 4096)
+      // Haiku 5.5 по умолчанию «думает» с effort: medium, и мышление расходует тот же max_tokens, что и ответ.
+      // Для справочного помощника достаточно low: ответ приходит быстрее и не обрывается на середине.
+      + ',"output_config":{"effort":' + JSON.stringify(env.EFFORT || 'low') + '}'
       + ',"system":' + systemJson()
       + ',"messages":' + JSON.stringify(messages)
       + ',"stream":true}',

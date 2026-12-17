@@ -150,7 +150,8 @@ def run(worker_url):
         assert msgs[1]['content'] == ''.join(ANSWER)
 
         pg.wait_for_function("!document.getElementById('aiSend').disabled", timeout=15000)
-        assert received[1]['body']['max_tokens'] == 2048, received[1]['body']['max_tokens']
+        assert received[1]['body']['max_tokens'] == 4096, received[1]['body']['max_tokens']
+        assert received[1]['body']['output_config'] == {'effort': 'low'}, received[1]['body']
         assert 'обрезан' not in pg.inner_text('#aiLog') and 'прервался' not in pg.inner_text('#aiLog')
 
         pg.wait_for_function("!document.getElementById('aiSend').disabled", timeout=15000)
