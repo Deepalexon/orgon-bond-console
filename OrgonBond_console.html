@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orgon Bond — консоль</title>
+<title>Orgon Assets — консоль</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* VOICE: рабочая консоль эмитента, спокойная и точная
+/* VOICE: рабочая консоль оператора выпуска, спокойная и точная
    IDEA: пульт реестра ценной бумаги — одна главная сводка, ниже разделы по ролям
    PICTURE: крупная сводка выпуска: фаза, цена, обеспечение погашения
    COLOUR and TYPE: бренд F2C/Orgon — чёрный, фиолетовый акцент; Inter + IBM Plex Mono для адресов
@@ -47,7 +47,7 @@ main{max-width:1240px;margin:0 auto;padding:22px max(3vw,14px) 60px}
 </style>
 <header>
   <div class="hbar">
-    <div class="brand"><i aria-hidden="true"></i>Orgon Bond · консоль управления</div>
+    <div class="brand"><i aria-hidden="true"></i>Orgon Assets · консоль управления</div>
     <a class="hlink" href="https://docs.oris.space/orgon-bond-console" target="_blank" rel="noopener">Справка</a>
     <a class="hlink" href="https://github.com/Deepalexon/orgonlink" target="_blank" rel="noopener">OrgonLink</a>
     <span class="pill" id="netPill">—</span>
@@ -111,7 +111,7 @@ h2{font-size:19px;margin:6px 0 12px}
   </div>
   <div class="card" id="eqCard" style="margin-bottom:16px" hidden>
     <div class="row"><h2>Дивиденды</h2><span class="sub" id="eqInfo"></span></div>
-    <p class="sub">Дивиденд получают держатели на дату фиксации, кроме казначейства. Сумма становится известна после даты фиксации; тогда эмитент вносит её («Эмитент» → «Внести дивиденд»), а с даты выплаты держатели получают свою часть.</p>
+    <p class="sub">Дивиденд получают держатели на дату фиксации, кроме казначейства. Сумма становится известна после даты фиксации; тогда оператор выпуска вносит её («Оператор выпуска» → «Внести дивиденд»), а с даты выплаты держатели получают свою часть.</p>
     <div class="scroll" style="max-height:360px;overflow-y:auto"><table><thead><tr><th>№</th><th class="n">На акцию</th><th>Фиксация</th><th>Выплата</th><th class="n">Акций</th><th class="n">Сумма</th><th class="n">Внесено</th><th class="n">Выплачено</th><th>Статус</th></tr></thead><tbody id="eqBody"></tbody></table></div>
   </div>
   <div class="card" id="cbCard" style="margin-bottom:16px" hidden>
@@ -161,8 +161,8 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
     <div class="scroll"><table><thead><tr><th>#</th><th>Адрес</th><th class="n">Облигаций</th><th class="n" id="regDueTh" hidden>Начислено купонов</th><th>Допуск</th><th>Арест</th></tr></thead><tbody id="regBody"></tbody></table></div>
   </div>
 </section>
-<section id="v-kase" data-view hidden><p class="gtitle">Расчёты по сделкам KASE. Поставка против платежа (DvP) списывает стейблкоин у покупателя и передаёт облигации атомарно — покупатель заранее разрешает списание стейблкоина на адрес контракта облигации.</p><div class="grid2" data-group="kase"></div></section>
-<section id="v-issuer" data-view hidden><p class="gtitle">Функции эмитента: погашение, казначейство, настройки обращения, роли и экстренная пауза.</p><div class="grid2" data-group="issuer"></div></section>
+<section id="v-kase" data-view hidden><p class="gtitle">Оператор торгов: расчёты по биржевым сделкам. Поставка против платежа (DvP) списывает стейблкоин у покупателя и передаёт облигации атомарно — покупатель заранее разрешает списание стейблкоина на адрес контракта облигации.</p><div class="grid2" data-group="kase"></div></section>
+<section id="v-issuer" data-view hidden><p class="gtitle">Функции оператора выпуска: погашение, казначейство, настройки обращения, роли и экстренная пауза.</p><div class="grid2" data-group="issuer"></div></section>
 
 <style>
 .nb{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
@@ -179,7 +179,7 @@ textarea.i{min-height:76px;resize:vertical;font-size:14px}
 .issues div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 </style>
 <section id="v-newbond" data-view hidden>
-  <p class="gtitle">Новый выпуск: выберите тип — дисконтную облигацию oRC-200R-DB или токен oRC-20, — задайте параметры, проверьте предпросмотр и разверните собственный контракт. Его развёртывает и оплачивает подключённый адрес. Этот же адрес становится эмитентом: у облигации он получает все роли и становится казначейством, у токена — получает весь начальный объём.</p>
+  <p class="gtitle">Новый выпуск: выберите тип — дисконтную облигацию oRC-200R-DB или токен oRC-20, — задайте параметры, проверьте предпросмотр и разверните собственный контракт. Его развёртывает и оплачивает подключённый адрес. Этот же адрес становится оператором выпуска: у облигации он получает все роли и становится казначейством, у токена — получает весь начальный объём.</p>
   <div class="nb">
     <form class="card" id="nbForm" autocomplete="off">
       <h2>Параметры выпуска</h2>
@@ -582,7 +582,7 @@ const nodeUrl = () => (cfg.node || NETS[cfg.net].node).replace(/\/+$/, '');
 const expUrl = () => (cfg.explorer || NETS[cfg.net].explorer).replace(/\/+$/, '');
 
 const st = { ow: null, me: '', meHex: '', payAddr: '', payDec: 6, paySym: 'USD', roles: {}, roleHash: {}, i: {}, holders: [] };
-const ROLES = [['ADMIN_ROLE', 'Эмитент (ADMIN)'], ['REGISTRAR_ROLE', 'Регистратор'], ['SETTLEMENT_ROLE', 'Расчётный агент KASE'], ['PAUSER_ROLE', 'Пауза']];
+const ROLES = [['ADMIN_ROLE', 'Оператор выпуска (ADMIN)'], ['REGISTRAR_ROLE', 'Регистратор'], ['SETTLEMENT_ROLE', 'Оператор торгов'], ['PAUSER_ROLE', 'Пауза']];
 const roleName = k => (ROLES.find(r => r[0] === k) || [k, k])[1];
 
 /* ---------- transport ---------- */
@@ -754,10 +754,10 @@ const CANT = ['можно переводить', 'обращение на пау
 const A = (n, t, ph) => ({ n, t, ph });
 const F = [
   { g: 'investor', t: 'Разрешить списание стейблкоина', sig: 'approve(address,uint256)', target: 'pay', a: [A('Сумма', 'pay', 'например 10000')], fixedSpender: true, d: 'Разрешает контракту облигации списывать ваш стейблкоин: нужно перед покупкой, DvP-расчётом или внесением средств на погашение.' },
-  { g: 'investor', p: 'db cb', t: 'Купить облигации', sig: 'subscribe(uint256)', a: [A('Количество облигаций', 'bonds')], d: 'Прямая покупка по текущей расчётной цене, если эмитент её разрешил. Стейблкоин уходит на счёт эмитента.',
-    dcb: 'Прямая покупка по номиналу плюс НКД на момент покупки, если эмитент её разрешил. Стейблкоин уходит на счёт эмитента.' },
+  { g: 'investor', p: 'db cb', t: 'Купить облигации', sig: 'subscribe(uint256)', a: [A('Количество облигаций', 'bonds')], d: 'Прямая покупка по текущей расчётной цене, если оператор выпуска её разрешил. Стейблкоин уходит на счёт оператора выпуска.',
+    dcb: 'Прямая покупка по номиналу плюс НКД на момент покупки, если оператор выпуска её разрешил. Стейблкоин уходит на счёт оператора выпуска.' },
   { g: 'investor', p: 'cb', t: 'Получить мои купоны', sig: 'claimCoupons()', a: [], d: 'Выплачивает все начисленные вам купоны (сумма — на «Обзоре», «Начислено купонов»). Купон начисляется тому, кто держал облигации в дату купона. Пауза не блокирует выплату.' },
-  { g: 'investor', p: 'eq', t: 'Получить дивиденд', sig: 'claimDividend(uint256)', a: [A('Номер дивиденда', 'id', 'например 0')], d: 'Выплачивает ваш дивиденд по объявлению с этим номером (номера — на «Обзоре», блок «Дивиденды»). Доступно с даты выплаты, если эмитент внёс средства. Пауза не блокирует выплату.' },
+  { g: 'investor', p: 'eq', t: 'Получить дивиденд', sig: 'claimDividend(uint256)', a: [A('Номер дивиденда', 'id', 'например 0')], d: 'Выплачивает ваш дивиденд по объявлению с этим номером (номера — на «Обзоре», блок «Дивиденды»). Доступно с даты выплаты, если оператор выпуска внёс средства. Пауза не блокирует выплату.' },
   { g: 'investor', p: 'db cb', t: 'Погасить мои облигации', sig: 'redeem()', a: [], d: 'После даты погашения: все ваши облигации сжигаются, вы получаете номинал. Пауза не блокирует погашение.',
     dcb: 'После даты погашения: облигации сжигаются, вы получаете номинал вместе со всеми невыплаченными купонами. Пауза не блокирует погашение.' },
   { g: 'investor', t: 'Перевести облигации', sig: 'transfer(address,uint256)', a: [A('Получатель', 'addr'), A('Количество', 'bonds')], d: 'Работает, только если разрешены свободные переводы; оба адреса в белом списке и не арестованы.' },
@@ -797,7 +797,7 @@ const F = [
   { g: 'issuer', role: 'ADMIN_ROLE', t: 'Задать ISIN', sig: 'setIsin(string)', a: [A('ISIN, 12 символов', 'str', 'KZ…')], d: 'Задаётся один раз, после регистрации выпуска в ЦД.' },
   { g: 'issuer', role: 'ADMIN_ROLE', t: 'Счёт казначейства', sig: 'setTreasury(address)', a: [A('Новый адрес', 'addr')], d: 'Куда поступает оплата при размещении.' },
   { g: 'issuer', p: 'db cb', role: 'ADMIN_ROLE', t: 'Прямая покупка инвесторами', sig: 'setDirectSubscription(bool)', a: [A('Режим', 'bool', 'Разрешить|Запретить')], d: 'Включает функцию subscribe() для инвесторов.' },
-  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Свободные переводы', sig: 'setFreeTransfers(bool)', a: [A('Режим', 'bool', 'Разрешить|Только через расчёты KASE')], d: 'Выключено — облигации двигаются только через settleDvP / settleFOP.' },
+  { g: 'issuer', role: 'ADMIN_ROLE', t: 'Свободные переводы', sig: 'setFreeTransfers(bool)', a: [A('Режим', 'bool', 'Разрешить|Только через оператора торгов')], d: 'Выключено — облигации двигаются только через settleDvP / settleFOP.' },
   { g: 'issuer', role: 'PAUSER_ROLE', t: 'Пауза обращения', sig: 'pause()', a: [], d: 'Экстренная остановка размещения и переводов. Погашение продолжает работать.', deq: 'Экстренная остановка размещения и переводов. Выплата дивидендов продолжает работать.' },
   { g: 'issuer', role: 'ADMIN_ROLE', t: 'Снять паузу', sig: 'unpause()', a: [], d: 'Возобновляет обращение.' },
   { g: 'issuer', role: 'ADMIN_ROLE', t: 'Выдать роль', sig: 'grantRole(bytes32,address)', a: [A('Роль', 'role'), A('Адрес', 'addr')], d: 'Передайте роли рабочим адресам; ADMIN лучше держать на мультисиге.' },
@@ -1000,14 +1000,14 @@ async function refresh() {
       ['Начало размещения', date(i.issueDate)], ['Конец размещения', date(i.placementEndDate)], ['Закрытие торгов', date(i.tradingCutoffDate)], ['Погашение', date(i.maturityDate)],
       ['Объём выпуска', i.maxSupply.toLocaleString('ru-RU') + ' шт.'], ['Аннулировано', String(i.totalCancelled)], ['Держателей', String(i.holdersCount)],
       ['Выплачено купонов', pay(i.totalCouponsPaid)], ['Начислено, не выплачено', pay(i.couponLiability)],
-      ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Прямая покупка', flag(i.directSubscriptionEnabled, 'разрешена', 'выключена')], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только KASE')],
+      ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Прямая покупка', flag(i.directSubscriptionEnabled, 'разрешена', 'выключена')], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только через оператора торгов')],
       ['Стейблкоин', aLink(st.payAddr) + ' ' + esc(st.paySym)], ['Казначейство', aLink(await hex20ToAddr(i.treasury))], ['Контракт', aLink(cfg.bond)],
       ['Стандарт', st.std.label]
     ] : [
       ['Номинал', pay(i.faceValue) + ' (' + i.FACE_CURRENCY + ')'], ['Доходность', (Number(i.rateBps) / 100).toLocaleString('ru-RU') + '% годовых'],
       ['Начало размещения', date(i.issueDate)], ['Конец размещения', date(i.placementEndDate)], ['Закрытие торгов', date(i.tradingCutoffDate)], ['Погашение', date(i.maturityDate)],
       ['Объём выпуска', i.maxSupply.toLocaleString('ru-RU') + ' шт.'], ['Аннулировано', String(i.totalCancelled)], ['Держателей', String(i.holdersCount)],
-      ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Прямая покупка', flag(i.directSubscriptionEnabled, 'разрешена', 'выключена')], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только KASE')],
+      ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Прямая покупка', flag(i.directSubscriptionEnabled, 'разрешена', 'выключена')], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только через оператора торгов')],
       ['Стейблкоин', aLink(st.payAddr) + ' ' + esc(st.paySym)], ['Казначейство', aLink(await hex20ToAddr(i.treasury))], ['Контракт', aLink(cfg.bond)],
       ['Стандарт', st.std.label]
     ];
@@ -1087,14 +1087,14 @@ async function refreshEq(S) {
     ['В обращении без казначейства', i.outstandingShares.toLocaleString('ru-RU') + ' шт.'], ['На казначействе', treasury.toLocaleString('ru-RU') + ' шт.'],
     ['Можно разместить ещё', (i.maxSupply - i.totalSupply - i.totalCancelled).toLocaleString('ru-RU') + ' шт.'], ['Аннулировано', String(i.totalCancelled)],
     ['Держателей', String(i.holdersCount)], ['Дивидендов объявлено', String(divs.length)], ['Резерв дивидендов', pay(i.dividendReserve)],
-    ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только KASE')],
+    ['Пауза', flag(i.paused, 'включена', 'нет', true)], ['Свободные переводы', flag(i.freeTransfersEnabled, 'разрешены', 'только через оператора торгов')],
     ['Стейблкоин', aLink(st.payAddr) + ' ' + esc(st.paySym)], ['Казначейство', aLink(await hex20ToAddr(i.treasury))], ['Контракт', aLink(cfg.bond)],
     ['Стандарт', st.std.label]
   ];
   $('#params').innerHTML = P.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${/^</.test(v) ? v : esc(v)}</dd></div>`).join('');
   $('#eqBody').innerHTML = divs.length ? divs.map(d => `<tr><td>${d.id}</td><td class="n">${esc(pay(d.perShare))}</td><td>${esc(date(d.recordDate))}</td><td>${esc(date(d.payDate))}</td>`
     + `<td class="n">${now >= d.recordDate ? d.eligible.toLocaleString('ru-RU') : '—'}</td><td class="n">${now >= d.recordDate ? esc(pay(d.total)) : '—'}</td><td class="n">${esc(pay(d.funded))}</td><td class="n">${esc(pay(d.paid))}</td><td>${esc(divStatus(d, now))}</td></tr>`).join('')
-    : '<tr><td colspan="9" class="sub">Дивиденды ещё не объявлялись. Объявить: «Эмитент» → «Объявить дивиденд».</td></tr>';
+    : '<tr><td colspan="9" class="sub">Дивиденды ещё не объявлялись. Объявить: «Оператор выпуска» → «Объявить дивиденд».</td></tr>';
   $('#eqInfo').textContent = 'объявлено: ' + divs.length;
   await refreshMine();
   $('#lastUpd').textContent = 'Обновлено ' + new Date().toLocaleTimeString('ru-RU');
@@ -1219,7 +1219,7 @@ function addLog(t, sig, status, txid, net = cfg.net) { LOG.unshift({ at: new Dat
 function drawLog() {
   $('#log').innerHTML = LOG.length ? LOG.map(l => `<div><span><b>${esc(l.t)}</b> · <code>${esc(l.sig)}</code></span><span>${esc(l.status)}</span><span class="sub">${esc(l.at)}</span><a class="mono" target="_blank" rel="noopener" href="${esc((l.net === cfg.net ? expUrl() : NETS[l.net].explorer) + '/transaction/' + l.txid)}">${esc(String(l.txid).slice(0, 18))}…</a></div>`).join('') : '<p class="sub">Операций пока нет.</p>';
 }
-const TABS = [['overview', 'Обзор'], ['investor', 'Инвестор'], ['registrar', 'Регистратор'], ['kase', 'Расчёты KASE'], ['issuer', 'Эмитент'], ['newbond', 'Новый выпуск'], ['log', 'Журнал'], ['settings', 'Настройки']];
+const TABS = [['overview', 'Обзор'], ['investor', 'Инвестор'], ['registrar', 'Регистратор'], ['kase', 'Оператор торгов'], ['issuer', 'Оператор выпуска'], ['newbond', 'Новый выпуск'], ['log', 'Журнал'], ['settings', 'Настройки']];
 function show(name) {
   if (!TABS.some(t => t[0] === name)) name = 'overview';
   document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.id !== 'v-' + name);
@@ -1260,7 +1260,7 @@ $('#cSave').addEventListener('click', async () => {
   } catch (e) { $('#cMsg').textContent = e.message; }
 });
 /* ---------- assistant ---------- */
-const AI_CHIPS = ['С чего начать эмитенту после развёртывания контракта?', 'Как провести размещение через аукцион KASE (DvP)?', 'Что происходит после закрытия торгов?', 'Как инвестору погасить облигации?'];
+const AI_CHIPS = ['С чего начать оператору выпуска после развёртывания контракта?', 'Как провести размещение через аукцион KASE (DvP)?', 'Что происходит после закрытия торгов?', 'Как инвестору погасить облигации?'];
 st.chat = [];
 function mdLite(text) {
   const inline = t => esc(t)
@@ -1295,7 +1295,7 @@ function aiContext() {
       dividends: st.profile === 'eq' ? (st.divs || []).map(d => `№${d.id}: ${pay(d.perShare)} на акцию, фиксация ${date(d.recordDate)}, выплата ${date(d.payDate)}, ${divStatus(d, BigInt(Math.floor(Date.now() / 1000)))}`).join('; ') || 'не объявлялись' : '',
       coupons: st.profile === 'cb' ? `купон ${pay(i.couponAmount)} на облигацию, ${i.couponsPerYear} раз в год; наступило ${i.couponsPassed} из ${i.couponCount}; следующий ${i.nextCouponDate ? date(i.nextCouponDate) : '—'}; НКД ${pay(i.accruedInterest)}; выплачено ${pay(i.totalCouponsPaid)}; начислено и не выплачено ${pay(i.couponLiability)}` : '',
       dates: `размещение ${date(i.issueDate)} – ${date(i.placementEndDate)}; закрытие торгов ${date(i.tradingCutoffDate)}; погашение ${date(i.maturityDate)}`,
-      modes: `пауза: ${i.paused ? 'да' : 'нет'}; прямая покупка: ${i.directSubscriptionEnabled ? 'разрешена' : 'выключена'}; свободные переводы: ${i.freeTransfersEnabled ? 'разрешены' : 'только через KASE'}`,
+      modes: `пауза: ${i.paused ? 'да' : 'нет'}; прямая покупка: ${i.directSubscriptionEnabled ? 'разрешена' : 'выключена'}; свободные переводы: ${i.freeTransfersEnabled ? 'разрешены' : 'только через оператора торгов'}`,
     });
   }
   if (st.me && st.mine) {
@@ -1452,8 +1452,8 @@ function shRows(d, T) {
   return [
     ['Сеть', NETS[d.net].label], ['Тип', 'Акция oRC-200R-EQ'], ['Название', t.name], ['Тикер', t.symbol],
     ['Стейблкоин', sym + ' · ' + shortA(d.payAddr) + ' — для дивидендов и расчётов'], ['Объявленные акции', t.maxSupply.toLocaleString('ru-RU') + ' шт.'],
-    ['Размещение', 'в любое время в пределах объявленных; цену задают эмитент или биржа'],
-    ['Дивиденды', 'объявляет эмитент на дату фиксации; получают держатели на эту дату, кроме казначейства; невостребованные хранятся бессрочно'],
+    ['Размещение', 'в любое время в пределах объявленных; цену задают оператор выпуска или биржа'],
+    ['Дивиденды', 'объявляет оператор выпуска на дату фиксации; получают держатели на эту дату, кроме казначейства; невостребованные хранятся бессрочно'],
     ['Реестр на дату', 'контракт хранит историю балансов — для собраний и дивидендов'],
     ['Владелец, роли и казначейство', st.me ? st.me : 'адрес, подключённый в OrgonLink'],
     ['Код контракта', T.name + ' · ' + T.standard + ' · ' + T.compiler + ' · SHA-256 ' + T.sha256.slice(0, 12) + '…']

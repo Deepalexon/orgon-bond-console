@@ -61,7 +61,7 @@ async function why(c, fn, ...args) {
   // ---- фиксированный объём: без владельца ----
   let t = await deploy();
   eq(await t.name(), 'Test Token', 'name'); eq(await t.symbol(), 'TST', 'symbol'); eq(await t.decimals(), 6n, 'decimals');
-  eq(await t.totalSupply(), U(1000), 'totalSupply'); eq(await t.balanceOf(a), U(1000), 'весь объём эмитенту');
+  eq(await t.totalSupply(), U(1000), 'totalSupply'); eq(await t.balanceOf(a), U(1000), 'весь объём оператору выпуска');
   eq(await t.cap(), U(1000), 'cap = объём'); eq(await t.owner(), ZERO, 'владельца нет');
   eq([await t.mintable(), await t.burnable(), await t.pausable()], [false, false, false], 'флаги');
   eq(await t.standard(), 'oRC-20', 'standard()');
@@ -111,7 +111,7 @@ async function why(c, fn, ...args) {
   // ---- довыпуск ----
   t = await deploy({ mint: true, cap: U(1500), supply: 0 });
   eq(await t.totalSupply(), 0n, 'нулевой начальный объём при довыпуске допустим');
-  eq(await t.owner(), a, 'владелец — эмитент'); eq(await t.cap(), U(1500), 'cap');
+  eq(await t.owner(), a, 'владелец — оператор выпуска'); eq(await t.cap(), U(1500), 'cap');
   eq(await why(t.connect(B), 'mint', b, 1), 'oRC20: caller is not the owner', 'mint не владельцем');
   await (await t.mint(b, U(1000))).wait(); eq(await t.balanceOf(b), U(1000), 'mint');
   eq(await why(t, 'mint', b, U(501)), 'oRC20: cap exceeded', 'выше cap');

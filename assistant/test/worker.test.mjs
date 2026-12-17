@@ -137,9 +137,9 @@ test('история диалога нормализуется', () => {
 test('контекст: только известные поля, длинные значения обрезаются', () => {
   assert.equal(renderContext(null), '');
   assert.equal(renderContext({ unknown: 'x' }), '');
-  const c = renderContext({ phase: 'Обращение', status: 'y'.repeat(1000), roles: ['Эмитент (ADMIN)', 'Регистратор'] });
+  const c = renderContext({ phase: 'Обращение', status: 'y'.repeat(1000), roles: ['Оператор выпуска (ADMIN)', 'Регистратор'] });
   assert.match(c, /Фаза выпуска: Обращение/);
-  assert.match(c, /Роли адреса: Эмитент \(ADMIN\), Регистратор/);
+  assert.match(c, /Роли адреса: Оператор выпуска \(ADMIN\), Регистратор/);
   assert.ok(c.split('\n').every(l => l.length < LIMITS.contextValue + 40));
 });
 

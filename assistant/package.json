@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Помощник консоли Orgon Bond: Cloudflare Worker между страницей и Claude API",
+  "description": "Помощник консоли Orgon Assets: Cloudflare Worker между страницей и Claude API",
   "license": "MIT",
   "scripts": {
     "build": "node build-knowledge.mjs",
