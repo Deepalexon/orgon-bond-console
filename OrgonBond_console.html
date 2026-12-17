@@ -1318,6 +1318,23 @@ function aiDraw() {
     : `<div class="ai-msg bot${m.content ? '' : ' wait'}">${m.content ? mdLite(m.content) : 'Думаю…'}</div>`).join('');
   log.scrollTop = log.scrollHeight;
 }
+/** Разбор потока SSE от Claude API: текст ответа, конец по лимиту длины, ошибка в середине ответа. */
+function aiSseParser(onText) {
+  let buf = '', gotStop = false;
+  const line = l => {
+    if (!l.startsWith('data:')) return;
+    let ev; try { ev = JSON.parse(l.slice(5).trim()); } catch (e) { return; }
+    if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') onText(ev.delta.text);
+    else if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) {
+      gotStop = true;
+      if (ev.delta.stop_reason === 'max_tokens') onText('\n\n[Ответ получился слишком длинным и обрезан. Попросите продолжить или уточните вопрос.]');
+    } else if (ev.type === 'error') { gotStop = true; onText('\n\n[Ответ прервался. Попробуйте ещё раз.]'); }
+  };
+  return {
+    push(chunk) { buf += chunk; const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) line(l.trim()); },
+    end() { if (buf.trim()) line(buf.trim()); buf = ''; if (!gotStop) onText('\n\n[Ответ прервался. Попробуйте ещё раз.]'); },
+  };
+}
 async function aiAsk(q) {
   q = String(q || '').trim();
   if (!q || st.aiBusy) return;
@@ -1327,11 +1344,19 @@ async function aiAsk(q) {
   const bot = { role: 'assistant', content: '' }; st.chat.push(bot); aiDraw();
   const history = st.chat.filter(m => !m.error && m !== bot && m.content).map(m => ({ role: m.role, content: m.content }));
   try {
-    const r = await fetch(cfg.ai + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history, context: aiContext() }) });
+    const r = await fetch(cfg.ai + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history, context: aiContext(), sse: true }) });
     if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (e) {} throw new Error(m || 'Помощник ответил ' + r.status); }
     const rd = r.body.getReader(), dec = new TextDecoder();
-    for (;;) { const { value, done } = await rd.read(); if (done) break; bot.content += dec.decode(value, { stream: true }); aiDraw(); }
-    bot.content += dec.decode();
+    // Новый помощник отдаёт поток SSE как есть, старый — готовый текст.
+    const sse = /event-stream/.test(r.headers.get('Content-Type') || '');
+    const p = aiSseParser(t => { bot.content += t; });
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      const chunk = dec.decode(value, { stream: true });
+      if (sse) p.push(chunk); else bot.content += chunk;
+      aiDraw();
+    }
+    if (sse) { p.push(dec.decode()); p.end(); } else bot.content += dec.decode();
     if (!bot.content.trim()) throw new Error('Пустой ответ. Попробуйте ещё раз.');
   } catch (e) {
     bot.error = e instanceof TypeError ? 'Помощник недоступен: проверьте интернет и адрес помощника в «Настройках».' : (e.message || String(e));

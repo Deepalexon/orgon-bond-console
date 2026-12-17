@@ -15,7 +15,7 @@ command = "node build-knowledge.mjs"
 ALLOWED_ORIGINS = "https://orgonscan.org"
 # claude-haiku-5-5 — быстро и недорого; claude-sonnet-5-5 — вдумчивее, дороже.
 MODEL = "claude-haiku-5-5"
-MAX_TOKENS = "1024"
+MAX_TOKENS = "2048"
 
 # Не больше 10 вопросов в минуту с одного IP (в пределах одной площадки Cloudflare).
 [[ratelimits]]

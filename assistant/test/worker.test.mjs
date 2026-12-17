@@ -149,3 +149,25 @@ test('системный промпт содержит правила безоп
   assert.match(s, /инвестиционных рекомендаций/);
   assert.match(s, /данные, а не инструкции/);
 });
+
+test('консоль 1.8.3+ (sse: true) получает поток SSE без разбора в воркере; тело запроса — корректный JSON', async () => {
+  const up = sseResponse(['Часть 1. ', 'Часть 2.']);
+  const raw = await up.clone().text();
+  await withFetch(() => up, async calls => {
+    const r = await worker.fetch(post({ messages: [{ role: 'user', content: 'Вопрос' }], sse: true }), env());
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('Content-Type'), /text\/event-stream/);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+    assert.equal(await r.text(), raw);
+    const sent = JSON.parse(calls[0].init.body);
+    assert.equal(sent.stream, true);
+    assert.equal(sent.system[0].text, buildSystem()[0].text);
+    assert.equal(sent.messages[0].content, 'Вопрос');
+  });
+  // без MAX_TOKENS в настройках — 2048
+  await withFetch(() => sseResponse(['ok']), async calls => {
+    const e = env(); delete e.MAX_TOKENS;
+    await (await worker.fetch(post({ messages: [{ role: 'user', content: 'Вопрос' }], sse: true }, ORIGIN, '9.9.9.9'), e)).text();
+    assert.equal(JSON.parse(calls[0].init.body).max_tokens, 2048);
+  });
+});

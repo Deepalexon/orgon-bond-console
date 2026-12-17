@@ -26,6 +26,7 @@ def free_port():
 PAGE_PORT, API_PORT, WORKER_PORT = free_port(), free_port(), free_port()
 ORIGIN = f'http://localhost:{PAGE_PORT}'
 received = []
+MODE = {'stop': 'end_turn'}   # end_turn | max_tokens | cut (поток оборвался без конца ответа)
 ANSWER = ['Похоже, адрес ', 'не в **белом списке**.\n\n', '1. Откройте вкладку «Регистратор».\n', '2. Добавьте адрес в `setWhitelisted`.']
 
 
@@ -43,6 +44,10 @@ class FakeClaude(BaseHTTPRequestHandler):
             self.wfile.write(f'event: content_block_delta\ndata: {json.dumps(ev)}\n\n'.encode())
             self.wfile.flush()
             time.sleep(0.25)
+        if MODE['stop'] == 'cut':
+            return
+        md = {'type': 'message_delta', 'delta': {'stop_reason': MODE['stop'], 'stop_sequence': None}, 'usage': {'output_tokens': 40}}
+        self.wfile.write(f'event: message_delta\ndata: {json.dumps(md)}\n\n'.encode())
         self.wfile.write(b'event: message_stop\ndata: {"type":"message_stop"}\n\n')
 
 
@@ -143,6 +148,28 @@ def run(worker_url):
         msgs = received[1]['body']['messages']
         assert [m['role'] for m in msgs] == ['user', 'assistant', 'user'], msgs
         assert msgs[1]['content'] == ''.join(ANSWER)
+
+        pg.wait_for_function("!document.getElementById('aiSend').disabled", timeout=15000)
+        assert received[1]['body']['max_tokens'] == 2048, received[1]['body']['max_tokens']
+        assert 'обрезан' not in pg.inner_text('#aiLog') and 'прервался' not in pg.inner_text('#aiLog')
+
+        pg.wait_for_function("!document.getElementById('aiSend').disabled", timeout=15000)
+        # ответ упёрся в лимит длины — пользователь видит, что он обрезан
+        MODE['stop'] = 'max_tokens'
+        pg.fill('#aiInput', 'Расскажи подробно')
+        pg.keyboard.press('Enter')
+        pg.wait_for_function("document.querySelectorAll('.ai-msg.bot').length === 3 && !document.getElementById('aiSend').disabled", timeout=15000)
+        last = pg.locator('.ai-msg.bot').nth(2).inner_text()
+        assert 'слишком длинным и обрезан' in last, last
+
+        # поток оборвался без конца ответа — пользователь видит, что ответ прервался
+        MODE['stop'] = 'cut'
+        pg.fill('#aiInput', 'Ещё раз')
+        pg.keyboard.press('Enter')
+        pg.wait_for_function("document.querySelectorAll('.ai-msg.bot').length === 4 && !document.getElementById('aiSend').disabled", timeout=15000)
+        last = pg.locator('.ai-msg.bot').nth(3).inner_text()
+        assert 'Ответ прервался' in last, last
+        MODE['stop'] = 'end_turn'
 
         pg.screenshot(path='/tmp/e2e_assistant.png')
 
