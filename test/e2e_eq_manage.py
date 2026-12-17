@@ -65,6 +65,8 @@ DIVS = [
 ]
 DUE = {0: {ME_HEX: 100 * U, H3: 30 * U, SOLD: 10 * U}, 1: {ME_HEX: 200 * U, H2: 100 * U, H3: 60 * U, SOLD: 10 * U}, 2: {}}
 SENT = []
+TIMEOUTS = [1]   # сколько раз пробный вызов выплаты упадёт по таймауту узла (OutOfTime)
+TIMEOUT_MSG = 'class org.tron.core.vm.program.Program$OutOfTimeException : CPU timeout for \'MLOAD\' operation executing'.encode().hex()
 V = {
     'name()': s('XYZ JSC'), 'symbol()': s('XYZ'), 'isin()': s(''), 'paymentToken()': '0' * 24 + PAYH, 'paymentDecimals()': w(6),
     'maxSupply()': w(1000), 'totalSupply()': w(200), 'totalCancelled()': w(5), 'outstandingShares()': w(180), 'treasury()': '0' * 24 + TREAS,
@@ -81,6 +83,9 @@ def const(body):
     sel, par, target = body.get('function_selector'), body.get('parameter', ''), body.get('contract_address')
     if target == PAYA:
         return OK(s('TUSD') if sel == 'symbol()' else w(6) if sel == 'decimals()' else w(1_000_000000))
+    if sel == 'payDividendBatch(uint256,address[])' and TIMEOUTS[0] > 0:
+        TIMEOUTS[0] -= 1
+        return {'result': {'code': 'OTHER_ERROR', 'message': TIMEOUT_MSG}}
     if sel == 'supportsInterface(bytes4)':
         return OK(w(1 if par[:8] in IIDS else 0))
     if sel in V:
@@ -230,6 +235,16 @@ async def main():
         assert par == w(1) + w(64) + w(3) + '0' * 24 + ME_HEX + '0' * 24 + H2 + '0' * 24 + SOLD, par
         signed = await pg.evaluate('window.__signed')
         assert signed and signed[-1].endswith(par), signed
+        assert TIMEOUTS[0] == 0, 'первый пробный вызов упал по таймауту узла, консоль повторила его сама'
+
+        # узел стабильно не успевает — понятное сообщение, транзакция не отправляется
+        TIMEOUTS[0] = 10
+        n = len(SENT)
+        await pg.locator('#f-payDividend button[type=submit]').click()
+        await wait(pg, "document.querySelector('#f-payDividend .out').textContent.includes('Узел сети не успел')", 'сообщение о таймауте узла', 200)
+        out = await pg.locator('#f-payDividend .out').inner_text()
+        assert 'не отказ контракта' in out and 'Контракт отклонит' not in out, out
+        assert len(SENT) == n and TIMEOUTS[0] == 7, (len(SENT), TIMEOUTS)
         await b.close()
     assert not errs, errs
     print('Выполнено: управление акцией — обзор, дивиденды, резерв, формы, реестр, выплата пакетом; ошибки страницы:', errs)

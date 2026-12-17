@@ -670,8 +670,20 @@ async function rawConst(target, sig, params, owner) {
   }
   return nodePost('/wallet/triggerconstantcontract', { owner_address: owner || st.me || target, contract_address: target, function_selector: sig, parameter: abiEncode(params), visible: true });
 }
+/* Узел ограничивает время пробного вызова; на «холодном» узле первый прогон иногда не укладывается
+   (OutOfTimeException: CPU timeout). Это не отказ контракта — повтор через полсекунды проходит. */
+const isNodeTimeout = why => /OutOfTime|CPU timeout/i.test(String(why || ''));
+async function constRetry(target, sig, params, owner) {
+  let r;
+  for (let i = 0; i < 3; i++) {
+    r = await rawConst(target, sig, params, owner);
+    if (!isNodeTimeout(revertOf(r))) return r;
+    await new Promise(ok => setTimeout(ok, 600));
+  }
+  return r;
+}
 async function view(sig, params = [], type = 'uint256', target = cfg.bond) {
-  const r = await rawConst(target, sig, params);
+  const r = await constRetry(target, sig, params);
   const why = revertOf(r); if (why) throw new Error(why);
   const h = r.constant_result && r.constant_result[0];
   if (h == null) throw new Error('Нет ответа на ' + sig);
@@ -697,7 +709,8 @@ async function send(sig, params, target = cfg.bond, onStage = () => {}) {
   if (!st.ow || !st.me) throw new Error('Сначала подключите OrgonLink');
   if (cfg.pre) {
     onStage('Проверка вызова симуляцией…');
-    const why = revertOf(await rawConst(target, sig, params, st.me));
+    const why = revertOf(await constRetry(target, sig, params, st.me));
+    if (isNodeTimeout(why)) throw new Error('Узел сети не успел проверить вызов (перегружен). Это не отказ контракта — нажмите «Подписать и отправить» ещё раз через несколько секунд.');
     if (why) throw new Error('Контракт отклонит вызов: ' + why);
   }
   let feeLimit = Math.round(Number(String(cfg.fee).replace(',', '.')) * 1e6);
